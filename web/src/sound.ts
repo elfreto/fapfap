@@ -1,21 +1,23 @@
 /**
  * Effets sonores et vibreur de la table.
  *
- * Le bruit de carte (distribution et carte jouée) est le fichier fourni par LeCerf (assets/carte.mp3) ;
- * les autres sons sont synthétisés avec la Web Audio API. Tant que le fichier n'est pas chargé, un claquement synthétisé le remplace.
+ * Les sons de la distribution (assets/distribution.mp3) et de la carte jouée (assets/carte.mp3) sont les fichiers fournis par LeCerf ;
+ * les autres sons sont synthétisés avec la Web Audio API. Tant qu'un fichier n'est pas chargé, des claquements synthétisés le remplacent.
  * Les navigateurs bloquent le son tant que l'utilisateur n'a pas touché la page : le contexte audio
  * est créé et débloqué au premier toucher, clic ou touche du clavier.
  * Le vibreur passe par navigator.vibrate (Android notamment ; non pris en charge par Safari sur iPhone).
  */
 
 import carteUrl from "./assets/carte.mp3";
+import distributionUrl from "./assets/distribution.mp3";
 
 const MUTE_KEY = "fapfap-muted";
 
 let ctx: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
-let carte: AudioBuffer | null = null;
-let carteLoading = false;
+/** Fichiers sons décodés, par adresse. */
+const buffers = new Map<string, AudioBuffer>();
+const loading = new Set<string>();
 let muted = readMuted();
 
 function readMuted(): boolean {
@@ -48,7 +50,7 @@ function unlock() {
       ctx = new AC();
     }
     if (ctx.state === "suspended") void ctx.resume();
-    loadCarte(ctx);
+    for (const url of [carteUrl, distributionUrl]) load(ctx, url);
   } catch {
     ctx = null;
   }
@@ -58,18 +60,31 @@ if (typeof window !== "undefined") {
   for (const ev of ["pointerdown", "touchend", "keydown"]) window.addEventListener(ev, unlock, { capture: true, passive: true });
 }
 
-function loadCarte(ac: AudioContext) {
-  if (carte || carteLoading) return;
-  carteLoading = true;
-  fetch(carteUrl)
+function load(ac: AudioContext, url: string) {
+  if (buffers.has(url) || loading.has(url)) return;
+  loading.add(url);
+  fetch(url)
     .then((r) => r.arrayBuffer())
     .then((data) => new Promise<AudioBuffer>((resolve, reject) => ac.decodeAudioData(data, resolve, reject)))
     .then((buf) => {
-      carte = buf;
+      buffers.set(url, buf);
     })
     .catch(() => {
-      carteLoading = false; // nouvel essai au prochain toucher
+      loading.delete(url); // nouvel essai au prochain toucher
     });
+}
+
+/** Joue un fichier décodé ; renvoie false s'il n'est pas encore chargé. */
+function playBuffer(ac: AudioContext, url: string, t: number, gain = 1): boolean {
+  const buf = buffers.get(url);
+  if (!buf) return false;
+  const src = ac.createBufferSource();
+  src.buffer = buf;
+  const g = ac.createGain();
+  g.gain.value = gain;
+  src.connect(g).connect(ac.destination);
+  src.start(t);
+  return true;
 }
 
 /** Contexte audio prêt à jouer, ou null (son coupé, pas encore débloqué, non pris en charge). */
@@ -98,13 +113,7 @@ function vibrate(pattern: number | number[]) {
 
 /** Bruit d'une carte : le fichier fourni s'il est chargé, sinon le claquement synthétisé. */
 function cardAt(ac: AudioContext, t: number, gain = 1) {
-  if (!carte) return snapAt(ac, t, gain);
-  const src = ac.createBufferSource();
-  src.buffer = carte;
-  const g = ac.createGain();
-  g.gain.value = gain;
-  src.connect(g).connect(ac.destination);
-  src.start(t);
+  if (!playBuffer(ac, carteUrl, t, gain)) snapAt(ac, t, gain);
 }
 
 /** Claquement d'une carte posée sur le feutre (bruit filtré très court + petit choc grave). */
@@ -144,14 +153,14 @@ export function playCard(): void {
   cardAt(ac, ac.currentTime + 0.01);
 }
 
-/** Le croupier distribue : une rafale de cartes. */
+/** Le croupier distribue : le son de distribution fourni (environ 4,6 s), sinon une rafale de claquements. */
 export function playDeal(cards: number): void {
   const ac = audio();
   if (!ac) return;
+  if (playBuffer(ac, distributionUrl, ac.currentTime + 0.02)) return;
   const n = Math.max(1, Math.min(cards, 20));
   const t0 = ac.currentTime + 0.02;
-  // Une carte distribuée toutes les 0,12 s (le fichier dure environ 0,34 s : les sons se chevauchent comme une vraie donne).
-  for (let i = 0; i < n; i++) cardAt(ac, t0 + i * 0.12 + Math.random() * 0.02, 0.75 + Math.random() * 0.25);
+  for (let i = 0; i < n; i++) snapAt(ac, t0 + i * 0.12 + Math.random() * 0.02, 0.75 + Math.random() * 0.25);
 }
 
 /** Victoire par Korat : coup de gong suivi d'une fanfare montante, avec vibreur. */
