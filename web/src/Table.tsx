@@ -434,6 +434,8 @@ export function Table({
       {round?.result && phase === "alert" && inRound && (
         <div className="modal" role="dialog" aria-modal="true">
           <Outcome
+            view={view}
+            name={name}
             won={round.result.winner === me.id}
             gross={round.result.settlement.gain}
             onHide={() => setPhase("hidden")}
@@ -512,7 +514,25 @@ function rotateFrom(list: string[], start: string): string[] {
 }
 
 /** Alerte de fin de manche : victoire (avec le gain brut) ou défaite. */
-function Outcome({ won, gross, onHide, onNext, canNext }: { won: boolean; gross: number; onHide: () => void; onNext: () => void; canNext: boolean }) {
+function Outcome({
+  view,
+  name,
+  won,
+  gross,
+  onHide,
+  onNext,
+  canNext,
+}: {
+  view: TableView;
+  name: (id: string) => string;
+  won: boolean;
+  gross: number;
+  onHide: () => void;
+  onNext: () => void;
+  canNext: boolean;
+}) {
+  const res = view.table.round!.result!;
+  const special = res.special ? SPECIAL_RULES.find((r) => r.kind === res.special!.special.kind) : null;
   return (
     <div className={`outcome ${won ? "win" : "lost"}`}>
       <h2 className="outcome-title">{won ? "TU AS WIN LE GUIO" : "TU AS LOST LE GUIO"}</h2>
@@ -522,6 +542,12 @@ function Outcome({ won, gross, onHide, onNext, canNext }: { won: boolean; gross:
           <span>Pot brut avant commission</span>
         </p>
       )}
+      {res.reason === "special" && (
+        <>
+          <p className="outcome-special">Victoire spéciale : {special?.label ?? ""}</p>
+          <AllHands view={view} name={name} />
+        </>
+      )}
       <div className="outcome-actions">
         <button type="button" className="btn ghost" onClick={onHide}>
           Voir la table
@@ -530,6 +556,27 @@ function Outcome({ won, gross, onHide, onNext, canNext }: { won: boolean; gross:
           Manche suivante
         </button>
       </div>
+    </div>
+  );
+}
+
+/** Mains distribuées de tous les joueurs (montrées quand la manche se gagne par une main spéciale). */
+function AllHands({ view, name }: { view: TableView; name: (id: string) => string }) {
+  const res = view.table.round!.result!;
+  return (
+    <div className="all-hands">
+      {view.table.round!.players.map((p) => (
+        <div key={p.id} className={`all-hand ${p.id === res.winner ? "win" : ""}`}>
+          <div>
+            {name(p.id)} {p.id === res.winner && <span className="tag gold">Gagnant</span>}
+          </div>
+          <div className="row tight">
+            {sortHand(p.dealtHand ?? []).map((c) => (
+              <CardFace key={cardId(c)} card={c} size="sm" />
+            ))}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -569,22 +616,7 @@ function Result({
         {how}
         {res.payout === "korat" && <b className="korat"> · Korat</b>}
       </p>
-      {res.reason === "special" && (
-        <div className="all-hands">
-          {table.round!.players.map((p) => (
-            <div key={p.id} className={`all-hand ${p.id === res.winner ? "win" : ""}`}>
-              <div>
-                {name(p.id)} {p.id === res.winner && <span className="tag gold">Gagnant</span>}
-              </div>
-              <div className="row tight">
-                {sortHand(p.dealtHand ?? []).map((c) => (
-                  <CardFace key={cardId(c)} card={c} size="sm" />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      {res.reason === "special" && <AllHands view={view} name={name} />}
       <table className="payments">
         <thead>
           <tr>
