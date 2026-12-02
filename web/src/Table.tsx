@@ -4,7 +4,7 @@ import { ApiError, type TableView, call, realtimeClient } from "./api.ts";
 import { Avatar, type AvatarChoice, AvatarPicker } from "./Avatar.tsx";
 import { CardFace, sortHand, cardLabel } from "./cards.tsx";
 import { Rules } from "./Rules.tsx";
-import { isMuted, playCard, playDeal, playKorat, playTimeWarning, playVictory, playDefeat, setMuted } from "./sound.ts";
+import { isMuted, playCard, playDeal, playKorat, playTimeWarning, playVictory, playDefeat, setMusic, setMuted } from "./sound.ts";
 
 const fmt = (n: number) => n.toLocaleString("fr-FR");
 /** Durée de l'animation Korat avant l'alerte de victoire ou défaite. */
@@ -168,6 +168,12 @@ export function Table({
     if (table.roundNo !== prev.roundNo) playDeal(round.players.length * 5);
     else if (playCount > prev.plays) playCard();
   }, [table.roundNo, playCount, round]);
+
+  // Musique de fond en boucle pendant la manche ; arrêtée entre les manches et en quittant la table.
+  useEffect(() => {
+    setMusic(active);
+  }, [active]);
+  useEffect(() => () => setMusic(false), []);
 
   // Plus que 30 s pour jouer : bip et vibreur, une fois par tour, chez le joueur qui doit jouer.
   const warnKey = myTurn ? (table.deadline ?? "") : "";

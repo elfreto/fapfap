@@ -44,6 +44,7 @@ export function setMuted(value: boolean): void {
     /* stockage indisponible : le choix vaut pour la session */
   }
   if (value) navigator.vibrate?.(0);
+  syncMusic();
 }
 
 function unlock() {
@@ -58,6 +59,61 @@ function unlock() {
   } catch {
     ctx = null;
   }
+  unlockMusic();
+}
+
+/* Musique de fond : élément <audio> en boucle (pas de décodage complet en mémoire, utile pour un long morceau). */
+/** Morceau à jouer en boucle : en attente du choix de LeCerf (null = pas de musique). */
+const musiqueUrl: string | null = null;
+const MUSIC_VOLUME = 0.25;
+let music: HTMLAudioElement | null = null;
+let musicWanted = false;
+let musicUnlocked = false;
+
+function musicElement(): HTMLAudioElement | null {
+  if (!musiqueUrl) return null;
+  if (!music) {
+    music = new Audio(musiqueUrl);
+    music.loop = true;
+    music.preload = "auto";
+    music.volume = MUSIC_VOLUME;
+  }
+  return music;
+}
+
+/** Au premier toucher : autorise la lecture (exigé par Safari sur iPhone), puis applique l'état voulu. */
+function unlockMusic() {
+  if (musicUnlocked) return;
+  const el = musicElement();
+  if (!el) return;
+  musicUnlocked = true;
+  if (!musicWanted || muted) {
+    el.muted = true;
+    el.play()
+      .then(() => {
+        el.pause();
+        el.muted = false;
+        syncMusic();
+      })
+      .catch(() => {
+        el.muted = false;
+        musicUnlocked = false;
+      });
+  } else syncMusic();
+}
+
+function syncMusic() {
+  const el = musicElement();
+  if (!musicUnlocked || !el) return;
+  if (musicWanted && !muted) {
+    if (el.paused) el.play().catch(() => undefined);
+  } else if (!el.paused) el.pause();
+}
+
+/** Musique de fond pendant une manche : true la lance (en boucle), false l'arrête. */
+export function setMusic(on: boolean): void {
+  musicWanted = on;
+  syncMusic();
 }
 
 if (typeof window !== "undefined") {
