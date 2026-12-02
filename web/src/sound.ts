@@ -14,6 +14,7 @@ import distributionUrl from "./assets/distribution.mp3";
 import victoireUrl from "./assets/victoire.mp3";
 import defaiteUrl from "./assets/defaite.mp3";
 import koratUrl from "./assets/korat.mp3";
+import musiqueUrl from "./assets/musique.mp3";
 
 const MUTE_KEY = "fapfap-muted";
 
@@ -63,15 +64,12 @@ function unlock() {
 }
 
 /* Musique de fond : élément <audio> en boucle (pas de décodage complet en mémoire, utile pour un long morceau). */
-/** Morceau à jouer en boucle : en attente du choix de LeCerf (null = pas de musique). */
-const musiqueUrl: string | null = null;
 const MUSIC_VOLUME = 0.25;
 let music: HTMLAudioElement | null = null;
 let musicWanted = false;
 let musicUnlocked = false;
 
 function musicElement(): HTMLAudioElement | null {
-  if (!musiqueUrl) return null;
   if (!music) {
     music = new Audio(musiqueUrl);
     music.loop = true;
@@ -110,7 +108,7 @@ function syncMusic() {
   } else if (!el.paused) el.pause();
 }
 
-/** Musique de fond pendant une manche : true la lance (en boucle), false l'arrête. */
+/** Musique de fond à la table : true la lance (en boucle), false l'arrête. */
 export function setMusic(on: boolean): void {
   musicWanted = on;
   syncMusic();
