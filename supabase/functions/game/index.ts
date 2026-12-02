@@ -289,6 +289,9 @@ async function commit(
   return { table: { ...next, version: t.version + 1 }, players };
 }
 
+/** Durée de la distribution animée à l'écran (avec une petite marge réseau), ajoutée au délai du premier tour. */
+const DEAL_ANIMATION_MS = 5000;
+
 function deadlineIn(ms = E.TURN_SECONDS * 1000): string {
   return new Date(Date.now() + ms).toISOString();
 }
@@ -710,6 +713,8 @@ async function handle(body: Record<string, unknown>, caller: string) {
       const roundNo = t.round_no + 1;
       const tt = { ...t, round_no: roundNo, state: { round: null, deadline: null } };
       const { change, ledger } = afterRound(tt, round);
+      // Premier tour : on ajoute la durée de la distribution animée (cartes une à une puis retournement, 4,6 s côté écran).
+      if (change.state?.deadline) change.state.deadline = deadlineIn(E.TURN_SECONDS * 1000 + DEAL_ANIMATION_MS);
       return viewOf(p, await commit(t, { round_no: roundNo, status: round.result ? "waiting" : "playing", ...change }, ledger));
     }
     case "play":

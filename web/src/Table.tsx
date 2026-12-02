@@ -9,6 +9,10 @@ import { isMuted, playCard, playDeal, playKorat, playTimeWarning, playVictory, p
 const fmt = (n: number) => n.toLocaleString("fr-FR");
 /** Durée de l'animation Korat avant l'alerte de victoire ou défaite. */
 const KORAT_MS = 2000;
+/** Distribution animée : les cartes arrivent une à une de dos, puis la main se retourne à 4 s du son de distribution. */
+const DEAL_FLIP_MS = 4000;
+/** Durée du retournement de la main. */
+const FLIP_MS = 600;
 
 export function Table({
   token,
@@ -145,18 +149,44 @@ export function Table({
   const isLegal = (c: Card) => legal.some((l) => sameCard(l, c));
   const name = (id: string) => table.names[id] ?? "?";
   const enoughToStart = table.seats.filter((id) => (table.balances[id] ?? 0) >= requiredBalance(table.stake)).length >= 2;
+  // Distribution animée, synchronisée avec le son de distribution (lancés ensemble au début de chaque manche).
+  const [dealStart, setDealStart] = useState<number | null>(null);
+  const [dealNow, setDealNow] = useState(0);
+  useEffect(() => {
+    if (dealStart === null) return;
+    setDealNow(dealStart);
+    const t = setInterval(() => {
+      const t2 = Date.now();
+      if (t2 - dealStart >= DEAL_FLIP_MS + FLIP_MS) setDealStart(null);
+      else setDealNow(t2);
+    }, 50);
+    return () => clearInterval(t);
+  }, [dealStart]);
+  const dealElapsed = dealStart === null ? Infinity : dealNow - dealStart;
+  const dealing = dealElapsed < DEAL_FLIP_MS;
+  const flipping = !dealing && dealElapsed < DEAL_FLIP_MS + FLIP_MS;
+  /** Cartes déjà reçues par un joueur pendant la distribution (une carte à la fois, chacun son tour, dans l'ordre de jeu). */
+  const dealtTo = (id: string): number => {
+    const ids = round?.players.map((p) => p.id) ?? [];
+    const idx = ids.indexOf(id);
+    if (idx < 0) return 0;
+    const total = ids.length * 5;
+    const dealt = Math.min(total, Math.floor(Math.max(0, dealElapsed) / (DEAL_FLIP_MS / total)) + 1);
+    return dealt > idx ? Math.floor((dealt - 1 - idx) / ids.length) + 1 : 0;
+  };
+
   // Fin de manche : animation Korat (2 s) s'il y a lieu, puis alerte de victoire ou défaite. Un joueur assis hors manche voit le tableau des comptes.
   const [phase, setPhase] = useState<"korat" | "alert" | "detail" | "hidden">("alert");
   const resultKey = round?.result ? `${table.roundNo}` : "";
   const isKorat = round?.result?.payout === "korat";
   useEffect(() => {
-    if (!resultKey) return;
+    if (!resultKey || dealing) return; // victoire spéciale dès la donne : on attend la fin de la distribution
     if (!isKorat) return setPhase("alert");
     setPhase("korat");
     playKorat();
     const t = setTimeout(() => setPhase("alert"), KORAT_MS);
     return () => clearTimeout(t);
-  }, [resultKey, isKorat]);
+  }, [resultKey, isKorat, dealing]);
 
   // Sons : distribution au début de chaque manche, claquement à chaque carte jouée.
   const playCount = round ? round.tricks.reduce((n, t) => n + t.plays.length, 0) : 0;
@@ -165,7 +195,10 @@ export function Table({
     const prev = lastSeen.current;
     lastSeen.current = { roundNo: table.roundNo, plays: playCount };
     if (!prev || !round) return; // rien à l'ouverture de la table
-    if (table.roundNo !== prev.roundNo) playDeal(round.players.length * 5);
+    if (table.roundNo !== prev.roundNo) {
+      playDeal(round.players.length * 5);
+      setDealStart(Date.now());
+    }
     else if (playCount > prev.plays) playCard();
   }, [table.roundNo, playCount, round]);
 
@@ -191,12 +224,12 @@ export function Table({
   const iWon = !!round?.result && round.result.winner === me.id;
   const cheered = useRef(resultKey); // rien si la manche était déjà finie à l'ouverture de la table
   useEffect(() => {
-    if (phase !== "alert" || !inRound || !resultKey || cheered.current === resultKey) return;
+    if (phase !== "alert" || dealing || !inRound || !resultKey || cheered.current === resultKey) return;
     cheered.current = resultKey;
     if (isKorat) return;
     if (iWon) playVictory();
     else playDefeat();
-  }, [phase, iWon, inRound, resultKey, isKorat]);
+  }, [phase, dealing, iWon, inRound, resultKey, isKorat]);
 
   // Places autour de la table : moi en bas, puis les autres dans l'ordre de jeu, sens inverse des aiguilles d'une montre (droite, haut, gauche).
   const sides = useMemo(() => seatLayout(table.seats, round?.players.map((p) => p.id) ?? [], me.id, table.capacity), [table.seats, round, me.id, table.capacity]);
@@ -278,7 +311,7 @@ export function Table({
           <div className="rail rail-r" />
           <div className="felt" />
           <div className="felt-line" />
-          {ended && phase === "korat" && (
+          {ended && !dealing && phase === "korat" && (
             <div className="korat-boom" role="status" aria-label="Korat">
               <span className="kb-flash" />
               <span className="kb-rays" />
@@ -342,13 +375,13 @@ export function Table({
                     <span className="pname">{id ? name(id) : "Place libre"}</span>
                     {rp?.abandoned && <span className="ptag">Abandon</span>}
                     {id && !rp && active && <span className="ptag">Prochaine manche</span>}
-                    {isTurn && remaining !== null && <span className={`ptimer ${remaining <= 10 ? "hurry" : ""}`}>{remaining} s</span>}
+                    {isTurn && remaining !== null && !dealing && <span className={`ptimer ${remaining <= 10 ? "hurry" : ""}`}>{remaining} s</span>}
                   </div>
                 </div>
-                {side !== "bottom" && rp && !rp.abandoned && !ended && (
+                {side !== "bottom" && rp && !rp.abandoned && (!ended || dealing) && (
                   <div className="backs">
-                    {Array.from({ length: rp.cardsLeft }, (_, i) => (
-                      <span key={i} className="cardback" />
+                    {Array.from({ length: dealing ? Math.min(5, dealtTo(rp.id)) : rp.cardsLeft }, (_, i) => (
+                      <span key={i} className={`cardback ${dealing ? "deal-in" : ""}`} />
                     ))}
                   </div>
                 )}
@@ -364,13 +397,22 @@ export function Table({
                 </div>
                 {side === "bottom" && (
                   <div className="my-hand">
-                    {hand.map((c, i) => {
+                    {dealing &&
+                      hand.slice(0, dealtTo(me.id)).map((c, i) => {
+                        const off = i - (hand.length - 1) / 2;
+                        return (
+                          <div key={cardId(c)} className="fan" style={{ transform: `rotate(${off * 7}deg) translateY(calc(${Math.abs(off) * 1.2} * var(--u)))` }}>
+                            <span className="cardback card-back-lg deal-in" />
+                          </div>
+                        );
+                      })}
+                    {!dealing && hand.map((c, i) => {
                       const cid = cardId(c);
                       const legalCard = myTurn && isLegal(c);
                       const state = !myTurn ? undefined : selected === cid ? "selected" : legalCard ? "legal" : "illegal";
                       const off = i - (hand.length - 1) / 2;
                       return (
-                        <div key={cid} className="fan" style={{ transform: `rotate(${off * 7}deg) translateY(calc(${Math.abs(off) * 1.2} * var(--u)))` }}>
+                        <div key={cid} className={`fan ${flipping ? "flip-in" : ""}`} style={{ transform: `rotate(${off * 7}deg) translateY(calc(${Math.abs(off) * 1.2} * var(--u)))` }}>
                           <CardFace
                             card={c}
                             size="lg"
@@ -400,6 +442,8 @@ export function Table({
       <div className="msg-line">
         {error ? (
           <span className="error">{error}</span>
+        ) : dealing ? (
+          <span>Distribution des cartes…</span>
         ) : myTurn ? (
           <span className="your-turn">
             À vous de jouer {remaining !== null && <b className={remaining <= 10 ? "hurry" : ""}>{remaining} s</b>}
@@ -484,7 +528,7 @@ export function Table({
         </div>
       )}
 
-      {round?.result && phase === "alert" && inRound && (
+      {round?.result && !dealing && phase === "alert" && inRound && (
         <div className="modal" role="dialog" aria-modal="true">
           <Outcome
             view={view}
@@ -497,7 +541,7 @@ export function Table({
           />
         </div>
       )}
-      {round?.result && (phase === "detail" || (phase === "alert" && !inRound)) && (
+      {round?.result && !dealing && (phase === "detail" || (phase === "alert" && !inRound)) && (
         <div className="modal" role="dialog" aria-modal="true">
           <Result view={view} name={name} onNext={() => act("start")} canNext={enoughToStart} onHide={() => setPhase("hidden")} />
         </div>

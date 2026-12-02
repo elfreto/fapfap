@@ -193,6 +193,12 @@ input, select { font: inherit; padding: 10px 12px; border-radius: 10px; border: 
 .my-hand { bottom: calc(3.4 * var(--u)); left: 50%; transform: translateX(-50%); display: flex; z-index: 5; }
 .fan { transform-origin: 50% 100%; }
 .fan + .fan { margin-left: calc(-6 * var(--u)); }
+/* Distribution : chaque carte arrive du centre de la table, puis la main se retourne. */
+.my-hand .card-back-lg { width: calc(16 * var(--u)); height: calc(22.4 * var(--u)); border-radius: calc(1.6 * var(--u)); border-width: calc(0.9 * var(--u)); }
+.deal-in { animation: deal-in 0.28s ease-out both; }
+@keyframes deal-in { from { transform: translateY(calc(-28 * var(--u))) scale(0.5) rotate(-20deg); opacity: 0; } }
+.flip-in > * { animation: flip-in 0.6s ease-out both; backface-visibility: hidden; }
+@keyframes flip-in { 0% { transform: perspective(calc(60 * var(--u))) rotateY(90deg); } 100% { transform: perspective(calc(60 * var(--u))) rotateY(0); } }
 .my-hand .card-lg { width: calc(16 * var(--u)); height: calc(22.4 * var(--u)); border-radius: calc(1.6 * var(--u)); }
 .my-hand .card.is-legal { transform: translateY(calc(-1.5 * var(--u))); }
 .my-hand .card.is-selected { transform: translateY(calc(-5 * var(--u))); }
