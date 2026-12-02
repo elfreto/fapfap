@@ -1,7 +1,8 @@
 /**
  * Effets sonores et vibreur de la table.
  *
- * Les sons de la distribution (assets/distribution.mp3) et de la carte jouée (assets/carte.mp3) sont les fichiers fournis par LeCerf ;
+ * Les sons de la distribution (assets/distribution.mp3), de la carte jouée (assets/carte.mp3) et de la victoire
+ * (assets/victoire.mp3) sont les fichiers fournis par LeCerf ;
  * les autres sons sont synthétisés avec la Web Audio API. Tant qu'un fichier n'est pas chargé, des claquements synthétisés le remplacent.
  * Les navigateurs bloquent le son tant que l'utilisateur n'a pas touché la page : le contexte audio
  * est créé et débloqué au premier toucher, clic ou touche du clavier.
@@ -10,6 +11,7 @@
 
 import carteUrl from "./assets/carte.mp3";
 import distributionUrl from "./assets/distribution.mp3";
+import victoireUrl from "./assets/victoire.mp3";
 
 const MUTE_KEY = "fapfap-muted";
 
@@ -50,7 +52,7 @@ function unlock() {
       ctx = new AC();
     }
     if (ctx.state === "suspended") void ctx.resume();
-    for (const url of [carteUrl, distributionUrl]) load(ctx, url);
+    for (const url of [carteUrl, distributionUrl, victoireUrl]) load(ctx, url);
   } catch {
     ctx = null;
   }
@@ -229,4 +231,10 @@ export function playTimeWarning(): void {
     o.start(t);
     o.stop(t + 0.17);
   }
+}
+
+/** Victoire de la manche (chez le gagnant) : le son fourni. */
+export function playVictory(): void {
+  const ac = audio();
+  if (ac) playBuffer(ac, victoireUrl, ac.currentTime + 0.02);
 }
