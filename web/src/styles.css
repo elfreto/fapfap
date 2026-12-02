@@ -252,6 +252,11 @@ button.card { cursor: pointer; }
 .outcome-gain b { font-size: clamp(2.2rem, 11vw, 3.4rem); line-height: 1; font-weight: 900; color: #0b6b22; font-variant-numeric: tabular-nums; }
 .outcome-gain span { font-size: 0.9rem; font-weight: 600; color: #3a2a00; }
 .outcome-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+.outcome-special { margin: 0; font-weight: 800; font-size: 1.05rem; }
+.outcome .all-hands { text-align: left; font-weight: 700; }
+.outcome:has(.all-hands) { max-height: 92dvh; overflow: auto; gap: 10px; padding-top: 18px; }
+.outcome .all-hand { background: rgba(0, 0, 0, 0.08); flex-wrap: wrap; padding: 6px 8px 14px; }
+.outcome .all-hand.win { background: rgba(255, 255, 255, 0.45); }
 .outcome .btn { padding: 11px 16px; }
 .outcome .btn.ghost { color: #000; border: 2px solid #0006; }
 .outcome .btn.primary { background: linear-gradient(#2c3794, #161d5c); color: #fff; }
