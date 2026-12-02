@@ -189,7 +189,7 @@ input, select { font: inherit; padding: 10px 12px; border-radius: 10px; border: 
   .cap-near { right: 0; bottom: auto; rotate: -90deg; }
   .cap-far { left: 0; rotate: 90deg; }
 }
-.center-info { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); width: calc(30 * var(--u)); display: grid; gap: calc(1.2 * var(--u)); justify-items: center; text-align: center; font-size: clamp(0.62rem, calc(3.2 * var(--u)), 1rem); z-index: 2; text-shadow: 0 1px 2px #0008; }
+.center-info { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: calc(30 * var(--u)); display: grid; gap: calc(1.2 * var(--u)); justify-items: center; text-align: center; font-size: clamp(0.62rem, calc(3.2 * var(--u)), 1rem); z-index: 2; text-shadow: 0 1px 2px #0008; }
 .center-info p { margin: 0; }
 .pot { display: grid; justify-items: center; gap: calc(0.4 * var(--u)); background: linear-gradient(#2a2a2e, #0e0e10); border: calc(0.45 * var(--u)) solid var(--gold); border-radius: calc(2.5 * var(--u)); padding: calc(1 * var(--u)) calc(3 * var(--u)) calc(1.2 * var(--u)); box-shadow: 0 calc(0.6 * var(--u)) calc(1.5 * var(--u)) #0009; }
 .pot-label { font-size: calc(2.4 * var(--u)); font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: #e6d3a3; }
@@ -245,8 +245,8 @@ input, select { font: inherit; padding: 10px 12px; border-radius: 10px; border: 
 /* Cartes jouées : une rangée par joueur, tournée vers lui (il les voit droites, en portrait) */
 .seat-top .played-cards { top: calc(17 * var(--u)); left: 50%; transform: translateX(-50%) rotate(180deg); }
 .seat-bottom .played-cards { bottom: calc(28.5 * var(--u)); left: 50%; transform: translateX(-50%); }
-.seat-left .played-cards { top: 46%; left: calc(28.2 * var(--u)); transform: translate(-50%, -50%) rotate(90deg); }
-.seat-right .played-cards { top: 46%; right: calc(28.2 * var(--u)); transform: translate(50%, -50%) rotate(-90deg); }
+.seat-left .played-cards { top: 50%; left: calc(28.2 * var(--u)); transform: translate(-50%, -50%) rotate(90deg); }
+.seat-right .played-cards { top: 50%; right: calc(28.2 * var(--u)); transform: translate(50%, -50%) rotate(-90deg); }
 .board .card-sm { width: var(--cw); height: var(--ch); border-radius: calc(1.2 * var(--u)); }
 .played-cards .card + .card { margin-left: calc(var(--cw) / -3); }
 .card.is-old, .card.is-won { filter: brightness(0.86); }
