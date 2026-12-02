@@ -639,13 +639,21 @@ async function handle(body: Record<string, unknown>, caller: string) {
     case "admin_list": {
       await requireAdmin(body.token);
       const cols = `${TX_COLS}, processed_at, player:players!transactions_player_id_fkey(pseudo, balance)`;
-      const [pending, done, accounts] = await Promise.all([
+      const [pending, done, accounts, caisses, nbPlayers] = await Promise.all([
         db.from("transactions").select(cols).eq("status", "en_attente").order("created_at", { ascending: true }).limit(200),
         db.from("transactions").select(cols).neq("status", "en_attente").order("processed_at", { ascending: false }).limit(50),
         db.from("payment_accounts").select("method, account, ussd, note"),
+        // Vue créée avec le schéma initial : somme des soldes et des commissions du croupier.
+        db.from("caisses").select("soldes_joueurs, caisse_croupier").single(),
+        db.from("players").select("id", { count: "exact", head: true }),
       ]);
-      for (const r of [pending, done, accounts]) if (r.error) throw r.error;
-      return { pending: pending.data, done: done.data, accounts: accounts.data };
+      for (const r of [pending, done, accounts, caisses, nbPlayers]) if (r.error) throw r.error;
+      const totals = {
+        commissions: Number(caisses.data?.caisse_croupier ?? 0),
+        players_balance: Number(caisses.data?.soldes_joueurs ?? 0),
+        players: nbPlayers.count ?? 0,
+      };
+      return { pending: pending.data, done: done.data, accounts: accounts.data, totals };
     }
     case "admin_close": {
       const admin = await requireAdmin(body.token);
