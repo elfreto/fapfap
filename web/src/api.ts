@@ -48,6 +48,16 @@ export interface PublicTable {
   balances: Record<string, number>;
   avatars?: Record<string, string | null>;
   round: PublicRound | null;
+  /** Joueurs prêts pour la prochaine manche (« Jouer » ou « Manche suivante »). */
+  ready?: string[];
+  /** Fin des 30 s laissées aux autres après le premier « prêt ». */
+  readyDeadline?: string | null;
+  /** Les 30 s sont écoulées : les joueurs non prêts passent. */
+  readyExpired?: boolean;
+  /** Manches passées de suite, par joueur (retiré de la table au début de la 4e). */
+  passes?: Record<string, number>;
+  /** Joueurs assis qui passent la manche en cours. */
+  sitOut?: string[];
 }
 
 export interface TableView {

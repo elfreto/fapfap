@@ -97,8 +97,9 @@ export function Table({
     };
   }, [code, refresh]);
 
-  // L'horloge ne tourne que pendant une manche (elle sert au compte à rebours).
-  const clockOn = !!round && !round.result;
+  // L'horloge ne tourne que pendant une manche ou pendant les 30 s du statut prêt (elle sert au compte à rebours).
+  const readyWindow = (!round || !!round.result) && !!table.readyDeadline && !table.readyExpired;
+  const clockOn = (!!round && !round.result) || readyWindow;
   useEffect(() => {
     if (!clockOn) return;
     setNow(Date.now());
@@ -139,6 +140,28 @@ export function Table({
         });
     }
   }, [now, active, deadline, token, code, setView]);
+
+  // Statut prêt : 30 s après le premier « prêt », n'importe quel joueur demande au serveur de faire passer les autres.
+  const readyDeadline = readyWindow ? Date.parse(table.readyDeadline!) : null;
+  const readyLeft = readyDeadline ? Math.max(0, Math.ceil((readyDeadline - (now + clockOffset.current)) / 1000)) : null;
+  useEffect(() => {
+    if (!readyDeadline || ticking.current) return;
+    if (now + clockOffset.current > readyDeadline + 2500) {
+      ticking.current = true;
+      void call<TableView>("tick", { token, code })
+        .then(setView)
+        .catch(() => undefined)
+        .finally(() => {
+          ticking.current = false;
+        });
+    }
+  }, [now, readyDeadline, token, code, setView]);
+  const readyIds = table.ready ?? [];
+  const isReady = (id: string) => readyIds.includes(id);
+  /** Le joueur passe : la manche en cours se joue sans lui, ou les 30 s sont écoulées sans qu'il soit prêt. */
+  const isPassing = (id: string) =>
+    active ? (table.sitOut ?? []).includes(id) : readyIds.length > 0 && !isReady(id) && (!!table.readyExpired || readyLeft === 0);
+  const passCount = (id: string) => table.passes?.[id] ?? 0;
 
   const myTurn = active && round!.turn === me.id;
   const inRound = !!round && round.players.some((p) => p.id === me.id);
@@ -259,12 +282,15 @@ export function Table({
   const ended = !!round?.result;
   const selectedCard = selected ? hand.find((c) => cardId(c) === selected) : undefined;
   const canPlaySelected = myTurn && !!selectedCard && isLegal(selectedCard);
-  const canStart = (!round || ended) && enoughToStart && table.seats.includes(me.id);
+  const seated = table.seats.includes(me.id);
+  const iReady = isReady(me.id);
+  const myBalanceOk = (table.balances[me.id] ?? 0) >= requiredBalance(table.stake);
+  const canStart = (!round || ended) && enoughToStart && seated && !iReady && myBalanceOk;
   function jouer() {
     if (canPlaySelected) {
       setSelected(null);
       void act("play", { card: selected });
-    } else if (canStart) void act("start");
+    } else if (canStart) void act("ready");
   }
   // Sommes de la manche en cours : pot (1 × la mise par joueur) et caisse Korat du joueur (1 × la mise).
   const amounts = tableAmounts(table.stake, active ? round!.players.length : 0);
@@ -336,7 +362,9 @@ export function Table({
               <>
                 <p>{table.seats.length < 2
                     ? `Partagez le code ${code}${table.isPrivate ? " et le mot de passe" : ""} pour inviter vos amis.`
-                    : "Tout le monde est prêt ?"}</p>
+                    : readyIds.length === 0
+                      ? "Tout le monde est prêt ? Appuyez sur Jouer."
+                      : `Prêts : ${readyIds.length}/${table.seats.length}${readyLeft !== null ? ` · ${readyLeft} s` : ""}`}</p>
                 {table.seats.length < table.capacity && (
                   <button type="button" className="btn small" onClick={share}>
                     {copied ? "Lien copié" : "Inviter"}
@@ -368,13 +396,15 @@ export function Table({
             const isTurn = !!id && active && round!.turn === id;
             const plays = id ? playsBy[id] ?? [] : [];
             return (
-              <div key={side} className={`seat seat-${side} ${rp?.abandoned ? "out" : ""}`}>
+              <div key={side} className={`seat seat-${side} ${rp?.abandoned || (id && !rp && isPassing(id)) ? "out" : ""}`}>
                 <div className={`badge ${isTurn ? "turn" : ""} ${id ? "" : "empty"}`}>
                   {id ? <Avatar id={id} name={name(id)} avatar={table.avatars?.[id] ?? (id === me.id ? me.avatar : null)} /> : <div className="avatar">?</div>}
                   <div className="pill">
                     <span className="pname">{id ? name(id) : "Place libre"}</span>
                     {rp?.abandoned && <span className="ptag">Abandon</span>}
-                    {id && !rp && active && <span className="ptag">Prochaine manche</span>}
+                    {id && !rp && isPassing(id) && <span className="ptag">Passe{passCount(id) > 0 ? ` ${passCount(id)}/3` : ""}</span>}
+                    {id && !rp && active && !isPassing(id) && <span className="ptag">Prochaine manche</span>}
+                    {id && !active && isReady(id) && <span className="ptag ready">Prêt</span>}
                     {isTurn && remaining !== null && !dealing && <span className={`ptimer ${remaining <= 10 ? "hurry" : ""}`}>{remaining} s</span>}
                   </div>
                 </div>
@@ -451,8 +481,18 @@ export function Table({
           </span>
         ) : iAbandoned && active ? (
           <span>Vous avez abandonné cette manche.</span>
+        ) : active && !inRound && isPassing(me.id) ? (
+          <span>Vous passez cette manche ({passCount(me.id)}/3). Appuyez sur Jouer à la fin de la manche pour revenir.</span>
         ) : active && !inRound ? (
           <span>Vous jouerez à la prochaine manche.</span>
+        ) : !active && !seated && !inRound ? (
+          <span>Vous n'êtes plus assis à cette table (3 manches passées de suite).</span>
+        ) : !active && iReady ? (
+          <span>Vous êtes prêt. En attente des autres joueurs{readyLeft !== null ? ` (${readyLeft} s)` : ""}…</span>
+        ) : !active && isPassing(me.id) ? (
+          <span>Vous passez. Appuyez sur Jouer pour la prochaine manche (au bout de 3 manches passées, vous quittez la table).</span>
+        ) : !active && readyLeft !== null && seated ? (
+          <span>Appuyez sur Jouer : {readyLeft} s avant de passer la manche.</span>
         ) : null}
       </div>
 
@@ -536,14 +576,15 @@ export function Table({
             won={round.result.winner === me.id}
             gross={round.result.settlement.gain}
             onHide={() => setPhase("hidden")}
-            onNext={() => act("start")}
-            canNext={enoughToStart}
+            onNext={() => act("ready")}
+            canNext={canStart}
+            waiting={iReady ? readyLeft : undefined}
           />
         </div>
       )}
       {round?.result && !dealing && (phase === "detail" || (phase === "alert" && !inRound)) && (
         <div className="modal" role="dialog" aria-modal="true">
-          <Result view={view} name={name} onNext={() => act("start")} canNext={enoughToStart} onHide={() => setPhase("hidden")} />
+          <Result view={view} name={name} onNext={() => act("ready")} canNext={canStart} waiting={iReady ? readyLeft : undefined} onHide={() => setPhase("hidden")} />
         </div>
       )}
 
@@ -619,6 +660,7 @@ function Outcome({
   onHide,
   onNext,
   canNext,
+  waiting,
 }: {
   view: TableView;
   name: (id: string) => string;
@@ -627,6 +669,8 @@ function Outcome({
   onHide: () => void;
   onNext: () => void;
   canNext: boolean;
+  /** Défini quand le joueur est prêt : secondes restantes avant le départ sans les autres (null si écoulées). */
+  waiting?: number | null;
 }) {
   const res = view.table.round!.result!;
   const special = res.special ? SPECIAL_RULES.find((r) => r.kind === res.special!.special.kind) : null;
@@ -650,9 +694,10 @@ function Outcome({
           Voir la table
         </button>
         <button type="button" className="btn primary" disabled={!canNext} onClick={onNext}>
-          Manche suivante
+          {waiting !== undefined ? "Prêt ✓" : "Manche suivante"}
         </button>
       </div>
+      {waiting !== undefined && <p className="outcome-wait">En attente des autres joueurs{waiting !== null ? ` · ${waiting} s` : ""}</p>}
     </div>
   );
 }
@@ -683,12 +728,14 @@ function Result({
   name,
   onNext,
   canNext,
+  waiting,
   onHide,
 }: {
   view: TableView;
   name: (id: string) => string;
   onNext: () => void;
   canNext: boolean;
+  waiting?: number | null;
   onHide: () => void;
 }) {
   const { table } = view;
@@ -743,9 +790,13 @@ function Result({
         {table.nextFirstPlayer && ` Prochaine manche : ${name(table.nextFirstPlayer)} commence.`}
       </p>
       <button type="button" className="btn primary" disabled={!canNext} onClick={onNext}>
-        Manche suivante
+        {waiting !== undefined ? "Prêt ✓" : "Manche suivante"}
       </button>
-      {!canNext && <p className="muted small">Il faut au moins 2 joueurs avec 2 × la mise.</p>}
+      {waiting !== undefined ? (
+        <p className="muted small">En attente des autres joueurs{waiting !== null ? ` · ${waiting} s` : ""}</p>
+      ) : (
+        !canNext && <p className="muted small">Il faut au moins 2 joueurs avec 2 × la mise.</p>
+      )}
     </div>
   );
 }

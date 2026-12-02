@@ -13,7 +13,10 @@ let v = await call({ action: "create", token: a.token, stake: 100, capacity: 2 }
 const code = v.table.id;
 console.log("table", code);
 await call({ action: "join", token: b.token, code });
-v = await call({ action: "start", token: a.token, code });
+// Les deux joueurs se déclarent prêts : la manche part quand tous le sont.
+v = await call({ action: "ready", token: a.token, code });
+if (v.table.round) throw new Error("la manche ne doit pas partir avant que tous soient prêts");
+v = await call({ action: "ready", token: b.token, code });
 const tokens = { [a.me.id]: a.token, [b.me.id]: b.token };
 let guard = 0;
 while (v.table.round && !v.table.round.result && guard++ < 20) {

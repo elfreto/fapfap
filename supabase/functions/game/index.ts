@@ -58,7 +58,14 @@ interface TableRow {
   status: "waiting" | "playing" | "closed";
   round_no: number;
   first_player: string | null;
-  state: { round: E.RoundState | null; deadline: string | null };
+  state: {
+    round: E.RoundState | null;
+    deadline: string | null;
+    /** Statut « prêt » pour la prochaine manche et manches passées de suite. */
+    ready?: E.ReadyState;
+    /** Joueurs assis qui passent la manche en cours. */
+    sitOut?: string[];
+  };
   version: number;
   is_private?: boolean;
   password_hash?: string | null;
@@ -250,6 +257,11 @@ function publicData(t: TableRow, players: Record<string, Player>) {
     balances: Object.fromEntries([...ids].map((id) => [id, players[id]?.balance ?? 0])),
     avatars: Object.fromEntries([...ids].map((id) => [id, players[id]?.avatar ?? null])),
     round: publicRound(t.state.round),
+    ready: t.state.ready?.ready ?? [],
+    readyDeadline: t.state.ready ? E.readyDeadline(t.state.ready) : null,
+    readyExpired: !!t.state.ready?.expired,
+    passes: t.state.ready?.passes ?? {},
+    sitOut: t.state.sitOut ?? [],
   };
 }
 
@@ -260,12 +272,13 @@ interface Loaded {
 }
 
 type Change = Partial<Pick<TableRow, "seats" | "status" | "round_no" | "first_player" | "state">>;
+type Ledger = Array<{ player_id: string | null; amount: number; reason: string }>;
 
 /** Enregistre la table (contrôle de version + crédits), relit les joueurs pour la vue publique. */
 async function commit(
   t: TableRow,
   change: Change,
-  ledger: Array<{ player_id: string | null; amount: number; reason: string }> = [],
+  ledger: Ledger = [],
 ): Promise<Loaded> {
   const next: TableRow = { ...t, ...change };
   // Les soldes publiés doivent refléter le règlement qui va être appliqué.
@@ -297,24 +310,47 @@ function deadlineIn(ms = E.TURN_SECONDS * 1000): string {
 }
 
 /** Après chaque changement de manche : règlement si terminée, sinon nouveau délai. */
-function afterRound(t: TableRow, round: E.RoundState): { change: Change; ledger: Array<{ player_id: string | null; amount: number; reason: string }> } {
+function afterRound(t: TableRow, round: E.RoundState): { change: Change; ledger: Ledger } {
   if (!round.result) {
     const prevTurn = t.state.round?.turn;
     const keep = prevTurn === round.turn && t.state.round?.tricks.length === round.tricks.length && t.state.deadline;
     // Nouveau délai de jeu dès que le joueur attendu change.
-    return { change: { state: { round, deadline: keep ? t.state.deadline : deadlineIn() } }, ledger: [] };
+    return { change: { state: { ...t.state, round, deadline: keep ? t.state.deadline : deadlineIn() } }, ledger: [] };
   }
   const s = round.result.settlement;
-  const ledger = Object.entries(s.net).map(([player_id, amount]) => ({ player_id, amount, reason: "manche" }));
+  const ledger: Ledger = Object.entries(s.net).map(([player_id, amount]) => ({ player_id, amount, reason: "manche" }));
   if (s.commission > 0) ledger.push({ player_id: null, amount: s.commission, reason: "commission" });
   return {
     change: {
       status: "waiting",
       first_player: E.nextFirstPlayer(t.seats.length ? t.seats : round.players, round.result.winner, t.seats.length ? t.seats : round.players),
-      state: { round, deadline: null },
+      state: { ...t.state, round, deadline: null },
     },
     ledger,
   };
+}
+
+/**
+ * Entre deux manches : lance la manche si les joueurs prêts le permettent (tous prêts, ou 30 s écoulées et au moins 2 prêts),
+ * sinon enregistre l'attente. Au départ, les joueurs non prêts passent la manche ; après 3 manches passées de suite, ils sont retirés.
+ */
+function lobbyChange(t: TableRow, seats: string[], ready: E.ReadyState, players: Record<string, Player>, now = new Date()): { change: Change; ledger: Ledger } {
+  const eligible = seats.filter((id) => E.canPlay(players[id]?.balance ?? 0, t.stake));
+  const playing = E.playersToStart(ready, seats, eligible, now, GRACE_MS);
+  if (!playing) {
+    const waiting = { ...ready, expired: E.isExpired(ready, now, GRACE_MS) };
+    return { change: { seats, state: { ...t.state, ready: waiting } }, ledger: [] };
+  }
+  const { seats: kept, passes, sitOut } = E.countPasses(ready.passes, seats, playing);
+  const prev = t.first_player && t.seats.includes(t.first_player) ? t.first_player : t.seats[0]!;
+  const first = playing.includes(prev) ? prev : E.nextFirstPlayer(t.seats, prev, playing);
+  const round = E.newRound({ stake: t.stake, seats: playing, firstPlayer: first });
+  const roundNo = t.round_no + 1;
+  const tt: TableRow = { ...t, seats: kept, round_no: roundNo, state: { ...t.state, round: null, deadline: null, ready: E.emptyReady(passes), sitOut } };
+  const { change, ledger } = afterRound(tt, round);
+  // Premier tour : on ajoute la durée de la distribution animée (cartes une à une puis retournement, 4,6 s côté écran).
+  if (change.state?.deadline) change.state.deadline = deadlineIn(E.TURN_SECONDS * 1000 + DEAL_ANIMATION_MS);
+  return { change: { seats: kept, round_no: roundNo, status: round.result ? "waiting" : "playing", ...change }, ledger };
 }
 
 /** Le joueur est-il engagé dans une manche non terminée (même après abandon) ? */
@@ -342,10 +378,18 @@ async function leaveCurrent(player: Player) {
     round = E.abandon(round, player.id);
   }
   const seats = t.seats.filter((s) => s !== player.id);
-  const tt = { ...t, seats };
+  const ready = E.removeFromReady(t.state.ready ?? E.emptyReady(), player.id);
+  const tt = { ...t, seats, state: { ...t.state, ready } };
   if (round && round !== t.state.round) extra = afterRound(tt, round);
-  const status = seats.length === 0 && !(round && !round.result) ? "closed" : extra?.change.status ?? t.status;
-  await commit(t, { ...extra?.change, seats, status }, extra?.ledger ?? []);
+  const roundLive = !!round && !round.result;
+  if (!extra && !roundLive && seats.length > 0) {
+    // Entre deux manches : si tous les joueurs restants sont prêts, la manche part.
+    const lobby = lobbyChange(t, seats, ready, await loadPlayers(seats));
+    await commit(t, lobby.change, lobby.ledger);
+    return;
+  }
+  const status = seats.length === 0 && !roundLive ? "closed" : extra?.change.status ?? t.status;
+  await commit(t, { state: tt.state, ...extra?.change, seats, status }, extra?.ledger ?? []);
 }
 
 const PHOTO_PREFIX = `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/avatars/`;
@@ -698,30 +742,36 @@ async function handle(body: Record<string, unknown>, caller: string) {
       await leaveCurrent(p);
       return { ok: true };
     }
-    case "start": {
+    case "start":
+    case "ready": {
+      // « Jouer » avant la première manche ou « Manche suivante » : le joueur devient prêt.
       const [p, t] = await Promise.all([auth(body.token), loadTable(body.code)]);
       if (!t.seats.includes(p.id)) throw new HttpError(403, "Vous n'êtes pas assis à cette table");
       if (roundActive(t)) throw new HttpError(400, "Une manche est déjà en cours");
       const players = await loadPlayers(t.seats);
+      if (!E.canPlay(players[p.id]?.balance ?? 0, t.stake)) throw new HttpError(400, "Solde insuffisant : il faut au moins 2 × la mise");
       const eligible = t.seats.filter((id) => E.canPlay(players[id]?.balance ?? 0, t.stake));
       if (eligible.length < E.MIN_PLAYERS) {
         throw new HttpError(400, "Il faut au moins 2 joueurs avec un solde d'au moins 2 × la mise");
       }
-      const first =
-        t.first_player && eligible.includes(t.first_player) ? t.first_player : E.nextFirstPlayer(t.seats, t.first_player ?? t.seats[0]!, eligible);
-      const round = E.newRound({ stake: t.stake, seats: eligible, firstPlayer: first });
-      const roundNo = t.round_no + 1;
-      const tt = { ...t, round_no: roundNo, state: { round: null, deadline: null } };
-      const { change, ledger } = afterRound(tt, round);
-      // Premier tour : on ajoute la durée de la distribution animée (cartes une à une puis retournement, 4,6 s côté écran).
-      if (change.state?.deadline) change.state.deadline = deadlineIn(E.TURN_SECONDS * 1000 + DEAL_ANIMATION_MS);
-      return viewOf(p, await commit(t, { round_no: roundNo, status: round.result ? "waiting" : "playing", ...change }, ledger));
+      const ready = E.markReady(t.state.ready ?? E.emptyReady(), p.id, new Date());
+      const { change, ledger } = lobbyChange(t, t.seats, ready, players);
+      return viewOf(p, await commit(t, change, ledger));
     }
     case "play":
     case "abandon":
     case "tick": {
       const [p, t] = await Promise.all([auth(body.token), loadTable(body.code)]);
       const r = t.state.round;
+      const ready = t.state.ready;
+      if (action === "tick" && (!r || r.result) && ready && !ready.expired && E.isExpired(ready, new Date(), GRACE_MS) && t.seats.length > 0) {
+        // Les 30 s après le premier « prêt » sont écoulées : les autres passent, la manche part s'il y a au moins 2 joueurs prêts.
+        const { change, ledger } = lobbyChange(t, t.seats, ready, await loadPlayers(t.seats));
+        return viewOf(p, await commit(t, change, ledger));
+      }
+      if (action === "tick" && (!r || r.result)) {
+        return viewOf(p, { table: t, players: await loadPlayers([...new Set([...t.seats, ...(r?.players ?? [])])]) });
+      }
       if (!r || r.result) throw new HttpError(400, "Aucune manche en cours");
       const expired = t.state.deadline && Date.now() > Date.parse(t.state.deadline) + GRACE_MS;
       let round: E.RoundState;
