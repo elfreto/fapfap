@@ -222,9 +222,10 @@ input, select { font: inherit; padding: 10px 12px; border-radius: 10px; border: 
 .badge .pill { margin-top: calc(-2.4 * var(--u)); padding: calc(2.6 * var(--u)) calc(2.6 * var(--u)) calc(0.9 * var(--u)); align-items: center; text-align: center; min-width: calc(14 * var(--u)); }
 .seat-top .badge { top: calc(-8.5 * var(--u)); }
 .seat-bottom .badge { bottom: calc(-9 * var(--u)); z-index: 6; }
-.seat-left .badge, .seat-right .badge { top: 50%; transform: translateY(-50%); }
-.seat-left .badge { left: calc(-3 * var(--u)); }
-.seat-right .badge { right: calc(-3 * var(--u)); }
+/* Joueurs de gauche et de droite : badge tourné comme leurs cartes (cercle vers le centre, nom vers le bord) */
+.seat-left .badge, .seat-right .badge { top: 50%; }
+.seat-left .badge { left: calc(1 * var(--u)); transform: translate(-50%, -50%) rotate(90deg); }
+.seat-right .badge { right: calc(1 * var(--u)); transform: translate(50%, -50%) rotate(-90deg); }
 
 .cardback { display: block; flex: none; width: calc(5.5 * var(--u)); height: calc(7.7 * var(--u)); border-radius: calc(0.8 * var(--u)); border: calc(0.45 * var(--u)) solid #fff; box-shadow: 0 calc(0.3 * var(--u)) calc(0.8 * var(--u)) #0006;
   background-color: #1f4fd1;
