@@ -4,6 +4,7 @@ import { ApiError, type TableView, call, realtimeClient } from "./api.ts";
 import { Avatar, type AvatarChoice, AvatarPicker } from "./Avatar.tsx";
 import { CardFace, sortHand, cardLabel } from "./cards.tsx";
 import { Rules } from "./Rules.tsx";
+import { isMuted, playCard, playDeal, playKorat, playTimeWarning, playVictory, playDefeat, setMusic, setMuted } from "./sound.ts";
 
 const fmt = (n: number) => n.toLocaleString("fr-FR");
 /** Durée de l'animation Korat avant l'alerte de victoire ou défaite. */
@@ -33,6 +34,7 @@ export function Table({
   const [copied, setCopied] = useState(false);
   const [menu, setMenu] = useState(false);
   const [picker, setPicker] = useState(false);
+  const [mute, setMute] = useState(isMuted);
   const clockOffset = useRef(0);
   const ticking = useRef(false);
   const live = useRef(false);
@@ -151,9 +153,50 @@ export function Table({
     if (!resultKey) return;
     if (!isKorat) return setPhase("alert");
     setPhase("korat");
+    playKorat();
     const t = setTimeout(() => setPhase("alert"), KORAT_MS);
     return () => clearTimeout(t);
   }, [resultKey, isKorat]);
+
+  // Sons : distribution au début de chaque manche, claquement à chaque carte jouée.
+  const playCount = round ? round.tricks.reduce((n, t) => n + t.plays.length, 0) : 0;
+  const lastSeen = useRef<{ roundNo: number; plays: number } | null>(null);
+  useEffect(() => {
+    const prev = lastSeen.current;
+    lastSeen.current = { roundNo: table.roundNo, plays: playCount };
+    if (!prev || !round) return; // rien à l'ouverture de la table
+    if (table.roundNo !== prev.roundNo) playDeal(round.players.length * 5);
+    else if (playCount > prev.plays) playCard();
+  }, [table.roundNo, playCount, round]);
+
+  // Musique de fond en boucle tant qu'on est à la table, y compris entre les manches ; arrêtée en quittant la table.
+  useEffect(() => {
+    setMusic(true);
+    return () => setMusic(false);
+  }, []);
+
+  // Plus que 30 s pour jouer : bip et vibreur, une fois par tour, chez le joueur qui doit jouer.
+  const warnKey = myTurn ? (table.deadline ?? "") : "";
+  const warned = useRef("");
+  useEffect(() => {
+    if (!warnKey || remaining === null || warned.current === warnKey) return;
+    if (remaining <= 30 && remaining > 0) {
+      warned.current = warnKey;
+      playTimeWarning();
+    }
+  }, [warnKey, remaining]);
+
+  // Son de victoire chez le gagnant, de défaite chez les perdants, une fois par manche, quand l'alerte apparaît.
+  // Pas en cas de Korat : la fanfare Korat (environ 4 s) joue encore quand l'alerte apparaît.
+  const iWon = !!round?.result && round.result.winner === me.id;
+  const cheered = useRef(resultKey); // rien si la manche était déjà finie à l'ouverture de la table
+  useEffect(() => {
+    if (phase !== "alert" || !inRound || !resultKey || cheered.current === resultKey) return;
+    cheered.current = resultKey;
+    if (isKorat) return;
+    if (iWon) playVictory();
+    else playDefeat();
+  }, [phase, iWon, inRound, resultKey, isKorat]);
 
   // Places autour de la table : moi en bas, puis les autres dans l'ordre de jeu, sens inverse des aiguilles d'une montre (droite, haut, gauche).
   const sides = useMemo(() => seatLayout(table.seats, round?.players.map((p) => p.id) ?? [], me.id, table.capacity), [table.seats, round, me.id, table.capacity]);
@@ -403,6 +446,16 @@ export function Table({
               }}
             >
               Changer d'avatar
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setMuted(!mute);
+                setMute(!mute);
+              }}
+            >
+              {mute ? "Activer le son" : "Couper le son"}
             </button>
             <button
               type="button"
