@@ -220,7 +220,8 @@ input, select { font: inherit; padding: 10px 12px; border-radius: 10px; border: 
 .seat-top .badge, .seat-bottom .badge { left: 50%; transform: translateX(-50%); }
 /* Badge : le cercle de l'avatar au-dessus du rectangle du nom */
 .badge .pill { margin-top: calc(-2.4 * var(--u)); padding: calc(2.6 * var(--u)) calc(2.6 * var(--u)) calc(0.9 * var(--u)); align-items: center; text-align: center; min-width: calc(14 * var(--u)); }
-.seat-top .badge { top: calc(-8.5 * var(--u)); }
+/* Joueur d'en face : badge tourné vers lui comme ses cartes (nom vers le bord, cercle vers le centre) */
+.seat-top .badge { top: calc(-8 * var(--u)); transform: translateX(-50%) rotate(180deg); }
 .seat-bottom .badge { bottom: calc(-9 * var(--u)); z-index: 6; }
 /* Joueurs de gauche et de droite : badge tourné comme leurs cartes (cercle vers le centre, nom vers le bord) */
 .seat-left .badge, .seat-right .badge { top: 50%; }
@@ -231,7 +232,7 @@ input, select { font: inherit; padding: 10px 12px; border-radius: 10px; border: 
   background-color: #1f4fd1;
   background-image: repeating-linear-gradient(45deg, #ffffff2e 0 calc(0.45 * var(--u)), transparent calc(0.45 * var(--u)) calc(1.3 * var(--u))), repeating-linear-gradient(-45deg, #ffffff2e 0 calc(0.45 * var(--u)), transparent calc(0.45 * var(--u)) calc(1.3 * var(--u))); }
 .backs { display: flex; }
-.seat-top .backs { top: calc(9.5 * var(--u)); left: 50%; transform: translateX(-50%); }
+.seat-top .backs { top: calc(11 * var(--u)); left: 50%; transform: translateX(-50%); }
 .seat-top .cardback + .cardback { margin-left: calc(-2.6 * var(--u)); }
 .seat-left .backs, .seat-right .backs { top: 50%; transform: translateY(-50%); flex-direction: column; }
 .seat-left .backs { left: calc(11.4 * var(--u)); }
