@@ -15,6 +15,11 @@ export function Rules({ onClose }: { onClose: () => void }) {
         </p>
         <h3>La manche</h3>
         <ul>
+          <li>
+            Avant chaque manche, appuyez sur « Jouer » (ou « Manche suivante ») pour être prêt. La manche commence quand tous
+            les joueurs sont prêts. 30 secondes après le premier joueur prêt, ceux qui n'ont pas appuyé passent la manche.
+            Un joueur qui passe 3 manches de suite est retiré de la table au début de la 4e.
+          </li>
           <li>Chaque joueur reçoit 5 cartes (3 puis 2) et joue une carte par pli, 5 plis en tout.</li>
           <li>On joue dans le sens inverse des aiguilles d'une montre : après vous, c'est au joueur à votre droite.</li>
           <li>Le meneur pose la carte de son choix : son enseigne est l'enseigne demandée.</li>
