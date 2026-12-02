@@ -375,7 +375,7 @@ export function Table({
                     <span className="pname">{id ? name(id) : "Place libre"}</span>
                     {rp?.abandoned && <span className="ptag">Abandon</span>}
                     {id && !rp && active && <span className="ptag">Prochaine manche</span>}
-                    {isTurn && remaining !== null && <span className={`ptimer ${remaining <= 10 ? "hurry" : ""}`}>{remaining} s</span>}
+                    {isTurn && remaining !== null && !dealing && <span className={`ptimer ${remaining <= 10 ? "hurry" : ""}`}>{remaining} s</span>}
                   </div>
                 </div>
                 {side !== "bottom" && rp && !rp.abandoned && (!ended || dealing) && (
