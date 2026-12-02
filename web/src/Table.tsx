@@ -180,15 +180,17 @@ export function Table({
     }
   }, [warnKey, remaining]);
 
-  // Son de victoire chez le gagnant, de défaite chez les perdants, une fois par manche, quand l'alerte apparaît (après l'animation Korat s'il y a lieu).
+  // Son de victoire chez le gagnant, de défaite chez les perdants, une fois par manche, quand l'alerte apparaît.
+  // Pas en cas de Korat : la fanfare Korat (environ 4 s) joue encore quand l'alerte apparaît.
   const iWon = !!round?.result && round.result.winner === me.id;
   const cheered = useRef(resultKey); // rien si la manche était déjà finie à l'ouverture de la table
   useEffect(() => {
     if (phase !== "alert" || !inRound || !resultKey || cheered.current === resultKey) return;
     cheered.current = resultKey;
+    if (isKorat) return;
     if (iWon) playVictory();
     else playDefeat();
-  }, [phase, iWon, inRound, resultKey]);
+  }, [phase, iWon, inRound, resultKey, isKorat]);
 
   // Places autour de la table : moi en bas, puis les autres dans l'ordre de jeu, sens inverse des aiguilles d'une montre (droite, haut, gauche).
   const sides = useMemo(() => seatLayout(table.seats, round?.players.map((p) => p.id) ?? [], me.id, table.capacity), [table.seats, round, me.id, table.capacity]);

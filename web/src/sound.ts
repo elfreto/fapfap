@@ -2,7 +2,7 @@
  * Effets sonores et vibreur de la table.
  *
  * Les sons de la distribution (assets/distribution.mp3), de la carte jouée (assets/carte.mp3) et de la victoire
- * (assets/victoire.mp3) et de la défaite (assets/defaite.mp3) sont les fichiers fournis par LeCerf ;
+ * (assets/victoire.mp3), de la défaite (assets/defaite.mp3) et du Korat (assets/korat.mp3) sont les fichiers fournis par LeCerf ;
  * les autres sons sont synthétisés avec la Web Audio API. Tant qu'un fichier n'est pas chargé, des claquements synthétisés le remplacent.
  * Les navigateurs bloquent le son tant que l'utilisateur n'a pas touché la page : le contexte audio
  * est créé et débloqué au premier toucher, clic ou touche du clavier.
@@ -13,6 +13,7 @@ import carteUrl from "./assets/carte.mp3";
 import distributionUrl from "./assets/distribution.mp3";
 import victoireUrl from "./assets/victoire.mp3";
 import defaiteUrl from "./assets/defaite.mp3";
+import koratUrl from "./assets/korat.mp3";
 
 const MUTE_KEY = "fapfap-muted";
 
@@ -53,7 +54,7 @@ function unlock() {
       ctx = new AC();
     }
     if (ctx.state === "suspended") void ctx.resume();
-    for (const url of [carteUrl, distributionUrl, victoireUrl, defaiteUrl]) load(ctx, url);
+    for (const url of [carteUrl, distributionUrl, victoireUrl, defaiteUrl, koratUrl]) load(ctx, url);
   } catch {
     ctx = null;
   }
@@ -166,12 +167,13 @@ export function playDeal(cards: number): void {
   for (let i = 0; i < n; i++) snapAt(ac, t0 + i * 0.12 + Math.random() * 0.02, 0.75 + Math.random() * 0.25);
 }
 
-/** Victoire par Korat : coup de gong suivi d'une fanfare montante, avec vibreur. */
+/** Victoire par Korat : la fanfare fournie (environ 3,9 s), sinon gong + fanfare synthétisés ; avec vibreur. */
 export function playKorat(): void {
   vibrate([300, 100, 300, 100, 600]);
   const ac = audio();
   if (!ac) return;
   const t0 = ac.currentTime + 0.02;
+  if (playBuffer(ac, koratUrl, t0)) return;
 
   // Gong : partiels inharmoniques à longue décroissance.
   for (const [f, g] of [[110, 0.5], [164, 0.3], [231, 0.22], [347, 0.12]] as const) {
