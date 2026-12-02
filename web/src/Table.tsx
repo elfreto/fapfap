@@ -4,7 +4,7 @@ import { ApiError, type TableView, call, realtimeClient } from "./api.ts";
 import { Avatar, type AvatarChoice, AvatarPicker } from "./Avatar.tsx";
 import { CardFace, sortHand, cardLabel } from "./cards.tsx";
 import { Rules } from "./Rules.tsx";
-import { isMuted, playCard, playDeal, playKorat, playTimeWarning, playVictory, setMuted } from "./sound.ts";
+import { isMuted, playCard, playDeal, playKorat, playTimeWarning, playVictory, playDefeat, setMuted } from "./sound.ts";
 
 const fmt = (n: number) => n.toLocaleString("fr-FR");
 /** Durée de l'animation Korat avant l'alerte de victoire ou défaite. */
@@ -180,14 +180,15 @@ export function Table({
     }
   }, [warnKey, remaining]);
 
-  // Son de victoire chez le gagnant, une fois par manche, quand l'alerte apparaît (après l'animation Korat s'il y a lieu).
+  // Son de victoire chez le gagnant, de défaite chez les perdants, une fois par manche, quand l'alerte apparaît (après l'animation Korat s'il y a lieu).
   const iWon = !!round?.result && round.result.winner === me.id;
   const cheered = useRef(resultKey); // rien si la manche était déjà finie à l'ouverture de la table
   useEffect(() => {
-    if (phase !== "alert" || !iWon || !resultKey || cheered.current === resultKey) return;
+    if (phase !== "alert" || !inRound || !resultKey || cheered.current === resultKey) return;
     cheered.current = resultKey;
-    playVictory();
-  }, [phase, iWon, resultKey]);
+    if (iWon) playVictory();
+    else playDefeat();
+  }, [phase, iWon, inRound, resultKey]);
 
   // Places autour de la table : moi en bas, puis les autres dans l'ordre de jeu, sens inverse des aiguilles d'une montre (droite, haut, gauche).
   const sides = useMemo(() => seatLayout(table.seats, round?.players.map((p) => p.id) ?? [], me.id, table.capacity), [table.seats, round, me.id, table.capacity]);
