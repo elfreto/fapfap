@@ -79,30 +79,36 @@ function musicElement(): HTMLAudioElement | null {
   return music;
 }
 
-/** Au premier toucher : autorise la lecture (exigé par Safari sur iPhone), puis applique l'état voulu. */
+/**
+ * À chaque toucher, clic ou touche : relance la musique si elle devrait jouer et ne joue pas.
+ * Les navigateurs refusent la lecture hors d'un geste de l'utilisateur (et certains événements, comme
+ * pointerdown au doigt, ne comptent pas) : en cas de refus, on réessaie simplement au geste suivant.
+ * Si la musique n'est pas encore voulue, une lecture muette puis une pause l'autorisent pour plus tard (Safari sur iPhone).
+ */
 function unlockMusic() {
-  if (musicUnlocked) return;
   const el = musicElement();
   if (!el) return;
-  musicUnlocked = true;
-  if (!musicWanted || muted) {
-    el.muted = true;
-    el.play()
-      .then(() => {
-        el.pause();
-        el.muted = false;
-        syncMusic();
-      })
-      .catch(() => {
-        el.muted = false;
-        musicUnlocked = false;
-      });
-  } else syncMusic();
+  if (musicWanted && !muted) {
+    if (el.paused) el.play().then(() => (musicUnlocked = true), () => undefined);
+    return;
+  }
+  if (musicUnlocked) return;
+  el.muted = true;
+  el.play()
+    .then(() => {
+      musicUnlocked = true;
+      el.muted = false;
+      syncMusic();
+    })
+    .catch(() => {
+      el.muted = false;
+    });
 }
 
+/** Applique l'état voulu ; si le navigateur refuse la lecture, le prochain geste la relancera. */
 function syncMusic() {
   const el = musicElement();
-  if (!musicUnlocked || !el) return;
+  if (!el) return;
   if (musicWanted && !muted) {
     if (el.paused) el.play().catch(() => undefined);
   } else if (!el.paused) el.pause();
@@ -115,7 +121,7 @@ export function setMusic(on: boolean): void {
 }
 
 if (typeof window !== "undefined") {
-  for (const ev of ["pointerdown", "touchend", "keydown"]) window.addEventListener(ev, unlock, { capture: true, passive: true });
+  for (const ev of ["pointerdown", "pointerup", "touchend", "click", "keydown"]) window.addEventListener(ev, unlock, { capture: true, passive: true });
 }
 
 function load(ac: AudioContext, url: string) {
