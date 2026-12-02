@@ -165,14 +165,21 @@ export function Table({
   const dealElapsed = dealStart === null ? Infinity : dealNow - dealStart;
   const dealing = dealElapsed < DEAL_FLIP_MS;
   const flipping = !dealing && dealElapsed < DEAL_FLIP_MS + FLIP_MS;
-  /** Cartes déjà reçues par un joueur pendant la distribution (une carte à la fois, chacun son tour, dans l'ordre de jeu). */
+  /**
+   * Cartes déjà reçues par un joueur pendant la distribution, comme la vraie donne (décision LeCerf) :
+   * 3 cartes au premier joueur, puis 3 au suivant… jusqu'au dernier, puis 2 cartes chacun dans le même ordre.
+   */
   const dealtTo = (id: string): number => {
     const ids = round?.players.map((p) => p.id) ?? [];
     const idx = ids.indexOf(id);
     if (idx < 0) return 0;
-    const total = ids.length * 5;
+    const n = ids.length;
+    const total = n * 5;
     const dealt = Math.min(total, Math.floor(Math.max(0, dealElapsed) / (DEAL_FLIP_MS / total)) + 1);
-    return dealt > idx ? Math.floor((dealt - 1 - idx) / ids.length) + 1 : 0;
+    // Cartes données avant la passe de 2 : 3 par joueur déjà servi, plus la part en cours.
+    const first = Math.min(3, Math.max(0, Math.min(dealt, 3 * n) - 3 * idx));
+    const second = Math.min(2, Math.max(0, dealt - 3 * n - 2 * idx));
+    return first + second;
   };
 
   // Fin de manche : animation Korat (2 s) s'il y a lieu, puis alerte de victoire ou défaite. Un joueur assis hors manche voit le tableau des comptes.
