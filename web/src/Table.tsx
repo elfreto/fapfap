@@ -339,11 +339,29 @@ export function Table({
       {offline && <div className="banner warn">Connexion interrompue, reconnexion en cours…</div>}
 
       <div className="arena">
+        <div className="table-wrap">
+        {/* 4 fauteuils en cuir, un par côté, sous le rebord de la table */}
+        {(["top", "right", "bottom", "left"] as const).map((s) => (
+          <span key={s} className={`chair chair-${s}`} aria-hidden="true" />
+        ))}
         <div className="board">
           <div className="rail rail-l" />
           <div className="rail rail-r" />
-          <div className="felt" />
-          <div className="felt-line" />
+          {Array.from({ length: 8 }, (_, i) => (
+            <span key={i} className={`cup cup-${i}`} aria-hidden="true" />
+          ))}
+          <div className="felt">
+            <span className="chevrons chevrons-near" />
+            <span className="chevrons chevrons-far" />
+          </div>
+          <div className="felt-line" aria-hidden="true">
+            {(["near", "far"] as const).map((end) => (
+              <svg key={end} className={`felt-cap cap-${end}`} viewBox="0 0 100 100">
+                <path id={`cap-arc-${end}`} d="M 26 50 A 24 24 0 0 0 74 50" fill="none" />
+                <text><textPath href={`#cap-arc-${end}`} startOffset="50%" textAnchor="middle">FAP FAP</textPath></text>
+              </svg>
+            ))}
+          </div>
           {ended && !dealing && phase === "korat" && (
             <div className="korat-boom" role="status" aria-label="Korat">
               <span className="kb-flash" />
@@ -356,13 +374,6 @@ export function Table({
               <span className="kb-word">KORAT</span>
             </div>
           )}
-          <div className="emblem" aria-hidden="true">
-            <span className="em em-top">♠</span>
-            <span className="em em-left">♥</span>
-            <span className="em em-right">♦</span>
-            <span className="em em-bottom">♣</span>
-            {!active && <span className="em em-center">♣</span>}
-          </div>
 
           <div className="center-info">
             {!round && (
@@ -384,11 +395,9 @@ export function Table({
                 <div className="pot">
                   <span className="pot-label">Pot</span>
                   <span className="pot-value">
-                    <span className="coin" />
                     {fmt(amounts.pot)}
                   </span>
                 </div>
-                <div className="center-trick">Pli {trick.number}/5</div>
               </>
             )}
             {ended && phase === "hidden" && (
@@ -473,6 +482,7 @@ export function Table({
               </div>
             );
           })}
+        </div>
         </div>
       </div>
 
