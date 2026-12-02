@@ -134,6 +134,15 @@ export interface AdminTransaction extends Transaction {
   player: { pseudo: string; balance: number } | null;
 }
 
+/** Totaux de la page admin. */
+export interface AdminTotals {
+  /** Somme des commissions du croupier (10 % des gains de chaque manche). */
+  commissions: number;
+  /** Somme des soldes de tous les joueurs. */
+  players_balance: number;
+  players: number;
+}
+
 export type LoginProvider = "google" | "facebook";
 
 let authClient: Promise<SupabaseClient> | null = null;

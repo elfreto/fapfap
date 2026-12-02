@@ -395,6 +395,10 @@ button.card { cursor: pointer; }
 .home-tx { width: 100%; }
 
 /* Page admin des transactions */
+.adm-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.adm-total { display: grid; gap: 4px; padding: 14px; border-radius: 16px; border: 1px solid #f2c14e55; background: #0005; min-width: 0; }
+.adm-total-label { color: var(--muted); font-size: 0.8rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.adm-total-value { color: var(--gold); font-size: 1.6rem; font-weight: 900; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .adm-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .adm-tabs button { padding: 12px 6px; border-radius: 14px; border: 1px solid #ffffff2a; background: #0004; color: var(--muted); font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; }
 .adm-tabs button.on { border: 2px solid var(--gold); background: #f2c14e1f; color: var(--gold); }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { PAYMENT_METHODS, STATUS_LABELS, checkPaymentAccount, methodInfo } from "@fapfap/engine";
-import { type AdminTransaction, type PaymentAccount, call } from "./api.ts";
+import { type AdminTotals, type AdminTransaction, type PaymentAccount, call } from "./api.ts";
 
 const fmt = (n: number) => n.toLocaleString("fr-FR");
 const dateFmt = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -19,12 +19,14 @@ export function Admin({ token, onBack }: { token: string; onBack: () => void }) 
   const [pending, setPending] = useState<AdminTransaction[] | null>(null);
   const [done, setDone] = useState<AdminTransaction[]>([]);
   const [accounts, setAccounts] = useState<PaymentAccount[]>([]);
+  const [totals, setTotals] = useState<AdminTotals | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const r = await call<{ pending: AdminTransaction[]; done: AdminTransaction[]; accounts: PaymentAccount[] }>("admin_list", { token });
+    const r = await call<{ pending: AdminTransaction[]; done: AdminTransaction[]; accounts: PaymentAccount[]; totals?: AdminTotals }>("admin_list", { token });
     setPending(r.pending);
+    setTotals(r.totals ?? null);
     setDone(r.done);
     setAccounts(r.accounts);
   }, [token]);
@@ -50,6 +52,7 @@ export function Admin({ token, onBack }: { token: string; onBack: () => void }) 
   }
 
   const count = pending?.length ?? 0;
+  const reserved = (pending ?? []).filter((t) => t.kind === "retrait").reduce((sum, t) => sum + t.amount, 0);
   return (
     <main className="screen tx-screen adm-screen">
       <header className="tx-head">
@@ -61,6 +64,24 @@ export function Admin({ token, onBack }: { token: string; onBack: () => void }) 
           ↻
         </button>
       </header>
+
+      {totals && (
+        <section className="adm-totals" aria-label="Totaux">
+          <div className="adm-total">
+            <span className="adm-total-label">Contributions au courtier</span>
+            <b className="adm-total-value">{fmt(totals.commissions)}</b>
+            <span className="muted small">10 % des gains de chaque manche</span>
+          </div>
+          <div className="adm-total">
+            <span className="adm-total-label">Argent des joueurs</span>
+            <b className="adm-total-value">{fmt(totals.players_balance)}</b>
+            <span className="muted small">
+              {totals.players} joueur{totals.players > 1 ? "s" : ""}
+              {reserved > 0 && ` · + ${fmt(reserved)} en retraits en attente`}
+            </span>
+          </div>
+        </section>
+      )}
 
       <nav className="adm-tabs" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "attente"} className={tab === "attente" ? "on" : ""} onClick={() => setTab("attente")}>
