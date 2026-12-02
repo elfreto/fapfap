@@ -357,7 +357,7 @@ export function Table({
           <div className="felt-line" aria-hidden="true">
             {(["near", "far"] as const).map((end) => (
               <svg key={end} className={`felt-cap cap-${end}`} viewBox="0 0 100 100">
-                <path id={`cap-arc-${end}`} d="M 13 50 A 37 37 0 0 0 87 50" fill="none" />
+                <path id={`cap-arc-${end}`} d="M 26 50 A 24 24 0 0 0 74 50" fill="none" />
                 <text><textPath href={`#cap-arc-${end}`} startOffset="50%" textAnchor="middle">FAP FAP</textPath></text>
               </svg>
             ))}
@@ -395,11 +395,9 @@ export function Table({
                 <div className="pot">
                   <span className="pot-label">Pot</span>
                   <span className="pot-value">
-                    <span className="coin" />
                     {fmt(amounts.pot)}
                   </span>
                 </div>
-                <div className="center-trick">Pli {trick.number}/5</div>
               </>
             )}
             {ended && phase === "hidden" && (
