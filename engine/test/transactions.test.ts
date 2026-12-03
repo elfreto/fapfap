@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { PAYMENT_METHODS, checkAmount, checkPaymentAccount, checkRequest, cleanAccount, cleanReference, normalizePhone, referenceKey } from "../src/transactions.ts";
 
 describe("transactions", () => {
-  it("propose PayPal, Mobile Money et Orange Money, sans IBAN", () => {
-    expect(PAYMENT_METHODS.map((m) => m.label)).toEqual(["PayPal", "Mobile Money", "Orange Money"]);
+  it("propose Mobile Money et Orange Money, sans IBAN ni PayPal", () => {
+    expect(PAYMENT_METHODS.map((m) => m.label)).toEqual(["Mobile Money", "Orange Money"]);
   });
   it("contrôle les montants", () => {
     expect(checkAmount("depot", 5000, 0)).toBeNull();
@@ -21,8 +21,9 @@ describe("transactions", () => {
   it("demande un numéro ou une adresse PayPal pour un retrait", () => {
     expect(checkRequest("retrait", { method: "mobile_money", amount: 2000, account: "+237 699 00 11 22" }, 5000)).toBeNull();
     expect(checkRequest("retrait", { method: "mobile_money", amount: 2000, account: "12" }, 5000)).toMatch(/téléphone/);
-    expect(checkRequest("retrait", { method: "paypal", amount: 2000, account: "moi@exemple.fr" }, 5000)).toBeNull();
-    expect(checkRequest("retrait", { method: "paypal", amount: 2000, account: "moi" }, 5000)).toMatch(/PayPal/);
+    // PayPal n'est plus proposé (LeCerf, 03/12/2026).
+    expect(checkRequest("retrait", { method: "paypal", amount: 2000, account: "moi@exemple.fr" }, 5000)).toMatch(/moyen de paiement/);
+    expect(checkRequest("depot", { method: "paypal", amount: 2000, reference: "ABC123" }, 5000)).toMatch(/moyen de paiement/);
     expect(checkRequest("retrait", { method: "iban", amount: 2000, account: "FR76" }, 5000)).toMatch(/moyen/);
   });
   it("nettoie le compte de réception", () => {
