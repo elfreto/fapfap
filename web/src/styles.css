@@ -87,10 +87,10 @@ input, select { font: inherit; padding: 10px 12px; border-radius: 10px; border: 
 .burger::before, .burger::after { content: ""; position: absolute; left: 0; }
 .burger::before { top: -7px; }
 .burger::after { top: 7px; }
-.hud-info { margin: 0; background: linear-gradient(#1c1c20, #08080a); border: 2px solid #e3101c; border-radius: 12px; padding: 5px 12px; font-size: 0.8rem; box-shadow: 0 4px 10px #0008; display: grid; gap: 1px; }
+.hud-info { margin: 0; background: linear-gradient(#1c1c20, #08080a); border: 2px solid #e3101c; border-radius: 12px; padding: 5px 12px; font-size: calc(0.8rem - 1px); box-shadow: 0 4px 10px #0008; display: grid; gap: 1px; }
 .hud-info > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-.hud-info dt { color: #d9cfd0; font-weight: 600; }
-.hud-info dd { margin: 0; font-weight: 800; color: var(--accent); display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.hud-info dt { color: #d9cfd0; font-weight: 400; }
+.hud-info dd { margin: 0; font-weight: 400; color: var(--accent); display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
 .hud-info .coin { width: 0.85em; height: 0.85em; box-shadow: 0 0 0 1px #6d0008; }
 
 .arena { grid-area: arena; min-height: 0; container-type: size; display: grid; place-items: center; }
