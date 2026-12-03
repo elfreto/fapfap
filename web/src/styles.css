@@ -82,6 +82,7 @@ input, select { font: inherit; padding: 10px 12px; border-radius: 10px; border: 
 .hud { position: absolute; top: max(8px, env(safe-area-inset-top)); z-index: 6; display: flex; gap: 8px; }
 .hud-left { left: 10px; }
 .hud-right { right: 10px; }
+.hud-center { left: 50%; transform: translateX(-50%); }
 .hud-btn { width: 46px; height: 46px; border-radius: 12px; border: 2px solid #e3101c; background: linear-gradient(#2a2a30, #0e0e11); box-shadow: 0 4px 10px #0008; display: grid; place-items: center; cursor: pointer; }
 .burger, .burger::before, .burger::after { display: block; width: 22px; height: 3px; border-radius: 2px; background: #fff; position: relative; }
 .burger::before, .burger::after { content: ""; position: absolute; left: 0; }
