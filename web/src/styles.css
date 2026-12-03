@@ -689,8 +689,8 @@ button.card { cursor: pointer; }
 .adm-pstatus.on { color: #4ade80; font-weight: 700; }
 .adm-badge { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: var(--red); color: #fff; font-size: 0.7rem; vertical-align: middle; text-transform: uppercase; }
 .adm-pactions { display: flex; gap: 8px; flex-wrap: wrap; }
-.adm-pactions > * { flex: 1 1 auto; }
 .adm-bonus { border: 1px solid var(--accent); background: #ff2d3a1a; color: #fff; border-radius: 12px; padding: 9px 10px; font-weight: 800; cursor: pointer; }
+.adm-pactions > * { flex: 1 1 0; min-width: 0; padding-left: 6px; padding-right: 6px; }
 .adm-hist-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 
 /* Historique des manches */
