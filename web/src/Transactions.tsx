@@ -101,6 +101,51 @@ export function Transactions({ token, me, onMe, onBack }: { token: string; me: M
   );
 }
 
+/**
+ * Dépôt depuis une table (LeCerf : la recharge doit être possible sans quitter la table).
+ * Même parcours que la page Transactions ; le solde est crédité quand l'admin valide la demande.
+ */
+export function DepositModal({ token, onClose }: { token: string; onClose: () => void }) {
+  const [accounts, setAccounts] = useState<PaymentAccount[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState<Transaction | null>(null);
+
+  useEffect(() => {
+    call<{ accounts: PaymentAccount[] }>("transactions", { token })
+      .then((r) => setAccounts(r.accounts))
+      .catch((e) => setError(errText(e)));
+  }, [token]);
+
+  return (
+    <div className="modal" role="dialog" aria-modal="true" aria-label="Faire un dépôt">
+      <div className="modal-box dep-modal">
+        <div className="dep-modal-head">
+          <h2>Recharger le compte</h2>
+          <button type="button" className="tx-icon" aria-label="Fermer" onClick={onClose}>
+            ✕
+          </button>
+        </div>
+        {sent ? (
+          <>
+            <p className="tx-done">
+              Demande de dépôt de {fmt(sent.amount)} envoyée. Ton solde sera crédité dès que l'organisateur l'aura validée : tu peux rester à la table.
+            </p>
+            <button type="button" className="btn primary" onClick={onClose}>
+              Retour à la table
+            </button>
+          </>
+        ) : error ? (
+          <p className="error">{error}</p>
+        ) : !accounts ? (
+          <p className="muted small">Chargement…</p>
+        ) : (
+          <Depot token={token} accounts={accounts} onDone={(_me, tx) => setSent(tx)} />
+        )}
+      </div>
+    </div>
+  );
+}
+
 function Accueil({
   me,
   txs,

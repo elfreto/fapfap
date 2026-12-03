@@ -752,3 +752,8 @@ button.card { cursor: pointer; }
 .menu-low { display: grid; gap: 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--accent); background: #ff2d3a14; }
 .menu-low p { margin: 0; font-size: 0.9rem; }
 .menu-low b { color: var(--accent); }
+/* Dépôt depuis la table : même parcours que la page Transactions, dans une fenêtre. */
+.dep-modal { width: min(460px, 100%); z-index: 11; }
+.dep-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dep-modal-head h2 { margin: 0; }
+.dep-modal .tx-card { padding: 14px 4px 4px; background: none; border: 0; box-shadow: none; border-radius: 0; }
