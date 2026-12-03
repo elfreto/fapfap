@@ -93,7 +93,7 @@ function RulesBody() {
             qui ont abandonné ensuite paient 2 × la mise.
           </li>
         </ul>
-        <p className="muted">Les crédits s'obtiennent par un dépôt (Mobile Money ou Orange Money) et se récupèrent par une demande de retrait. Profil › Dépôt et retrait.</p>
+        <p className="muted">Un crédit vaut 1 FCFA. Les crédits s'obtiennent par un dépôt (Mobile Money ou Orange Money) et se récupèrent par une demande de retrait. Profil › Dépôt et retrait.</p>
     </>
   );
 }

@@ -61,6 +61,9 @@ export function cleanReference(raw: string): string | null {
 const fmt = (n: number) => n.toLocaleString("fr-FR");
 
 /** Étape « Montant » du dépôt et montant du retrait. */
+/** Valeur d'un crédit en mode réel (LeCerf, 2026-12-03) : 1 crédit = 1 FCFA. */
+export const CREDIT_RATE_LABEL = "1 crédit = 1 FCFA";
+
 export function checkAmount(kind: TransactionKind, amount: number, available: number): string | null {
   if (!Number.isInteger(amount) || amount <= 0) return "Saisis un montant valide";
   if (kind === "depot") {
