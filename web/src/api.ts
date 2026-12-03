@@ -218,3 +218,39 @@ export interface ProfileData {
   gained: number;
   lost: number;
 }
+
+/** Manche terminée, telle qu'enregistrée dans l'historique. */
+export interface HistoryRound {
+  id: number;
+  table_id: string;
+  /** Numéro de la manche à sa table. */
+  round_no: number;
+  stake: number | null;
+  /** Joueurs dans l'ordre de jeu, avec leur variation de solde (après commission pour le vainqueur). */
+  players: Array<{ id: string; pseudo: string; net: number }>;
+  winner: string | null;
+  reason: "fifth_trick" | "special" | "last_standing" | null;
+  payout: "simple" | "korat" | null;
+  special: string | null;
+  commission: number;
+  created_at: string;
+}
+
+export interface HistoryPageData {
+  rounds: HistoryRound[];
+  /** D'autres manches plus anciennes existent. */
+  more: boolean;
+}
+
+/** Joueur vu par l'administrateur. */
+export interface AdminPlayer {
+  id: string;
+  pseudo: string;
+  balance: number;
+  table_id: string | null;
+  avatar: string | null;
+  is_admin: boolean;
+  last_seen: string | null;
+  created_at: string;
+  online: boolean;
+}

@@ -437,6 +437,7 @@ export function ProfilePage(props: {
   onPage: (p: MainPage) => void;
   onTransactions: () => void;
   onReload: () => void;
+  onHistory: () => void;
   onAvatar: (choice: AvatarChoice) => Promise<void>;
   onSetPassword: (password: string) => Promise<void>;
   onChangePassword: (current: string, password: string) => Promise<void>;
@@ -519,6 +520,9 @@ export function ProfilePage(props: {
 
         <section className="tx-card profile-actions">
           <h2>Mon compte</h2>
+          <button type="button" className="btn" onClick={props.onHistory}>
+            Mes parties (historique)
+          </button>
           <button type="button" className="btn" onClick={props.onTransactions}>
             Dépôt et retrait
           </button>

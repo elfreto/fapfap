@@ -32,6 +32,14 @@ const PBKDF2_ITERATIONS = 100_000;
 const TABLE_PASSWORD_TRIES = 20;
 /** Les tables fermées sont supprimées après ce délai. */
 const CLOSED_TABLE_TTL_MS = 24 * 3600 * 1000;
+/** Dernier passage enregistré au plus une fois par minute ; « en ligne » = vu dans les 3 dernières minutes. */
+const SEEN_EVERY_MS = 60_000;
+const ONLINE_MS = 3 * 60_000;
+/** Bonus que l'administrateur peut créditer. */
+const BONUS_AMOUNTS = [100, 200];
+/** Manches par page d'historique. */
+const HISTORY_PAGE = 30;
+const HISTORY_COLS = "id, table_id, round_no, stake, players, winner, reason, payout, special, commission, created_at";
 
 class HttpError extends Error {
   constructor(public status: number, message: string, public code?: string) {
@@ -189,12 +197,17 @@ async function auth(token: unknown): Promise<Player> {
   if (typeof token !== "string" || token.length < 32) throw new HttpError(401, "Session invalide, reconnectez-vous");
   const { data, error } = await db
     .from("players")
-    .select(PLAYER_COLS)
+    .select(`${PLAYER_COLS}, last_seen`)
     .eq("token_hash", await sha256(token))
     .maybeSingle();
   if (error) throw error;
   if (!data) throw new HttpError(401, "Session invalide, reconnectez-vous");
-  return data as Player;
+  const { last_seen, ...player } = data as Player & { last_seen: string | null };
+  // Statut « en ligne » de la page admin.
+  if (!last_seen || Date.now() - Date.parse(last_seen) > SEEN_EVERY_MS) {
+    await db.from("players").update({ last_seen: new Date().toISOString() }).eq("id", player.id);
+  }
+  return player;
 }
 
 async function requireAdmin(token: unknown): Promise<Player> {
@@ -284,6 +297,19 @@ async function commit(
   // Les soldes publiés doivent refléter le règlement qui va être appliqué.
   const players = await loadPlayers([...new Set([...next.seats, ...(next.state.round?.players ?? [])])]);
   for (const l of ledger) if (l.player_id && players[l.player_id]) players[l.player_id]!.balance += l.amount;
+  // Manche terminée par ce changement (règlement dans le journal) : on l'ajoute à l'historique.
+  const r = next.state.round;
+  const history = r?.result && ledger.some((l) => l.reason === "manche")
+    ? {
+        stake: next.stake,
+        players: r.players.map((id) => ({ id, pseudo: players[id]?.pseudo ?? "?", net: r.result!.settlement.net[id] ?? 0 })),
+        winner: r.result.winner,
+        reason: r.result.reason,
+        payout: r.result.payout,
+        special: r.result.special ? (E.SPECIAL_RULES.find((s) => s.kind === r.result!.special!.special.kind)?.label ?? null) : null,
+        commission: r.result.settlement.commission,
+      }
+    : null;
   const { error } = await db.rpc("commit_table", {
     p_id: t.id,
     p_version: t.version,
@@ -294,6 +320,7 @@ async function commit(
     p_state: next.state,
     p_public: publicData(next, players),
     p_ledger: ledger,
+    p_history: history,
   });
   if (error) {
     if (error.message.includes("version_conflict")) throw new HttpError(409, "conflict");
@@ -654,6 +681,52 @@ async function handle(body: Record<string, unknown>, caller: string) {
         players: nbPlayers.count ?? 0,
       };
       return { pending: pending.data, done: done.data, accounts: accounts.data, totals };
+    }
+    case "history": {
+      // Historique des manches du joueur, les plus récentes d'abord (page suivante : before = plus petit id reçu).
+      const p = await auth(body.token);
+      let q = db.from("round_history").select(HISTORY_COLS).contains("player_ids", [p.id]);
+      if (Number(body.before) > 0) q = q.lt("id", Number(body.before));
+      const { data, error } = await q.order("id", { ascending: false }).limit(HISTORY_PAGE);
+      if (error) throw error;
+      return { me: p, rounds: data, more: (data ?? []).length === HISTORY_PAGE };
+    }
+    case "admin_history": {
+      // Tous les historiques, ou ceux d'un joueur (player).
+      await requireAdmin(body.token);
+      let q = db.from("round_history").select(HISTORY_COLS);
+      if (typeof body.player === "string" && body.player) q = q.contains("player_ids", [body.player]);
+      if (Number(body.before) > 0) q = q.lt("id", Number(body.before));
+      const { data, error } = await q.order("id", { ascending: false }).limit(HISTORY_PAGE);
+      if (error) throw error;
+      return { rounds: data, more: (data ?? []).length === HISTORY_PAGE };
+    }
+    case "admin_players": {
+      // Tous les joueurs, en ligne d'abord, puis par dernier passage.
+      await requireAdmin(body.token);
+      const { data, error } = await db
+        .from("players")
+        .select("id, pseudo, balance, table_id, avatar, is_admin, last_seen, created_at")
+        .order("last_seen", { ascending: false, nullsFirst: false })
+        .limit(1000);
+      if (error) throw error;
+      const now = Date.now();
+      const players = (data ?? []).map((p: { last_seen: string | null }) => ({
+        ...p,
+        online: !!p.last_seen && now - Date.parse(p.last_seen) < ONLINE_MS,
+      }));
+      return { players, serverTime: new Date(now).toISOString() };
+    }
+    case "admin_bonus": {
+      const admin = await requireAdmin(body.token);
+      const amount = Number(body.amount);
+      if (!BONUS_AMOUNTS.includes(amount)) throw new HttpError(400, "Bonus possible : 100 ou 200 crédits");
+      const { data, error } = await db.rpc("admin_bonus", { p_player: String(body.player ?? ""), p_amount: amount, p_admin: admin.id });
+      if (error) {
+        if (String(error.message).includes("joueur_introuvable") || error.code === "22P02") throw new HttpError(400, "Joueur introuvable");
+        throw error;
+      }
+      return { ok: true, balance: data };
     }
     case "admin_close": {
       const admin = await requireAdmin(body.token);

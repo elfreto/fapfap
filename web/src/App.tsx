@@ -6,11 +6,12 @@ import { HomePage, NavBar, ProfilePage, SalonPage } from "./Pages.tsx";
 import { Table } from "./Table.tsx";
 import { Transactions } from "./Transactions.tsx";
 import { Admin } from "./Admin.tsx";
+import { HistoryPage } from "./History.tsx";
 
-type Page = "home" | "salon" | "profil" | "transactions" | "admin" | "regles";
+type Page = "home" | "salon" | "profil" | "transactions" | "admin" | "regles" | "historique";
 
 function pageFromUrl(): Page {
-  for (const p of ["salon", "profil", "transactions", "admin", "regles"] as const) if (location.pathname.endsWith(`/${p}`)) return p;
+  for (const p of ["salon", "profil", "transactions", "admin", "regles", "historique"] as const) if (location.pathname.endsWith(`/${p}`)) return p;
   return "home";
 }
 
@@ -98,6 +99,23 @@ export function App() {
     });
   }, [token, run]);
 
+  // Statut « en ligne » vu par l'administrateur : un signe de vie par minute hors table
+  // (à table, les relectures régulières suffisent), seulement quand la page est visible.
+  const signedInId = token && me ? me.id : null;
+  const atTable = !!view;
+  useEffect(() => {
+    if (!token || !signedInId || atTable) return;
+    const ping = () => {
+      if (document.visibilityState === "visible") call("me", { token }).catch(() => undefined);
+    };
+    const id = setInterval(ping, 60_000);
+    document.addEventListener("visibilitychange", ping);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", ping);
+    };
+  }, [token, signedInId, atTable]);
+
   if (!token || !me) {
     return (
       <Welcome
@@ -133,6 +151,10 @@ export function App() {
 
   if (page === "transactions") {
     return <Transactions token={token} me={me} onMe={setMe} onBack={() => openPage("home")} />;
+  }
+
+  if (page === "historique") {
+    return <HistoryPage token={token} me={me} onBack={() => openPage("profil")} nav={<NavBar page="profil" onPage={openPage} isAdmin={me.is_admin} />} />;
   }
 
   if (page === "admin" && me.is_admin) {
@@ -182,6 +204,7 @@ export function App() {
             setMe(r.me);
           })
         }
+        onHistory={() => openPage("historique")}
         onAvatar={async (choice) => {
           const r = await call<{ me: Me }>("avatar", { token, ...choice });
           setMe(r.me);
