@@ -4,6 +4,7 @@ import { ApiError, type TableView, call, realtimeClient } from "./api.ts";
 import { Avatar, type AvatarChoice, AvatarPicker } from "./Avatar.tsx";
 import { CardFace, sortHand, cardLabel } from "./cards.tsx";
 import { Rules } from "./Rules.tsx";
+import { DepositModal } from "./Transactions.tsx";
 import { isMuted, playCard, playDeal, playKorat, playTimeWarning, playVictory, playDefeat, setMusic, setMuted } from "./sound.ts";
 
 const fmt = (n: number) => n.toLocaleString("fr-FR");
@@ -48,6 +49,7 @@ export function Table({
   const [copied, setCopied] = useState(false);
   const [menu, setMenu] = useState(false);
   const [reloading, setReloading] = useState(false);
+  const [deposit, setDeposit] = useState(false);
   const [picker, setPicker] = useState(false);
   const [mute, setMute] = useState(isMuted);
   const clockOffset = useRef(0);
@@ -605,9 +607,17 @@ export function Table({
                   >
                     {reloading ? "Recharge…" : `Recharger le compte (${fmt(STARTING_CREDITS)})`}
                   </button>
-                ) : (
-                  <p className="small">Pour recharger, quitte la table et fais un dépôt : Profil › Dépôt et retrait.</p>
-                )}
+                ) : null}
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    setMenu(false);
+                    setDeposit(true);
+                  }}
+                >
+                  Faire un dépôt
+                </button>
               </div>
             )}
             <button
@@ -643,8 +653,18 @@ export function Table({
               await call("reload", { token });
               await refresh();
             }}
+            onDeposit={() => setDeposit(true)}
           />
         </div>
+      )}
+      {deposit && (
+        <DepositModal
+          token={token}
+          onClose={() => {
+            setDeposit(false);
+            void refresh();
+          }}
+        />
       )}
       {round?.result && !dealing && (phase === "detail" || (phase === "alert" && !inRound)) && (
         <div className="modal" role="dialog" aria-modal="true">
@@ -727,6 +747,7 @@ function Outcome({
   waiting,
   lowBalance,
   onReload,
+  onDeposit,
 }: {
   view: TableView;
   name: (id: string) => string;
@@ -735,6 +756,8 @@ function Outcome({
   lowBalance: { balance: number; needed: number } | null;
   /** Recharge gratuite du prototype (jusqu'à 10 000 crédits). */
   onReload: () => Promise<void>;
+  /** Dépôt sans quitter la table. */
+  onDeposit: () => void;
   gross: number;
   onHide: () => void;
   onNext: () => void;
@@ -789,9 +812,10 @@ function Outcome({
             >
               {reloading ? "Recharge…" : `Recharger mon compte (${fmt(STARTING_CREDITS)})`}
             </button>
-          ) : (
-            <span>Pour recharger, quitte la table et fais un dépôt : Profil › Dépôt et retrait.</span>
-          )}
+          ) : null}
+          <button type="button" className="btn" onClick={onDeposit}>
+            Faire un dépôt
+          </button>
           {reloadError && <span className="outcome-low-err">{reloadError}</span>}
         </div>
       )}
