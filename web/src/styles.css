@@ -88,9 +88,9 @@ input, select { font: inherit; padding: 10px 12px; border-radius: 10px; border: 
 .burger::before, .burger::after { content: ""; position: absolute; left: 0; }
 .burger::before { top: -7px; }
 .burger::after { top: 7px; }
-.hud-info { margin: 0; background: linear-gradient(#1c1c20, #08080a); border: 2px solid #e3101c; border-radius: 12px; padding: 5px 12px; font-size: calc(0.8rem - 1px); box-shadow: 0 4px 10px #0008; display: flex; align-items: baseline; white-space: nowrap; }
-.hud-info > div { display: flex; align-items: baseline; gap: 5px; }
-.hud-info > div + div::before { content: "|"; color: #e3101c99; margin: 0 8px; }
+.hud-info { margin: 0; background: linear-gradient(#1c1c20, #08080a); border: 2px solid #e3101c; border-radius: 12px; padding: 5px clamp(8px, 2.5vw, 12px); font-size: min(calc(0.8rem - 1px), 3.05vw); box-shadow: 0 4px 10px #0008; display: flex; align-items: baseline; white-space: nowrap; max-width: calc(100vw - 20px); }
+.hud-info > div { display: flex; align-items: baseline; gap: 0.35em; }
+.hud-info > div + div::before { content: "|"; color: #e3101c99; margin: 0 clamp(4px, 1.6vw, 8px); }
 .hud-info dt { color: #d9cfd0; font-weight: 400; }
 .hud-info dd { margin: 0; font-weight: 400; color: var(--accent); display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
 .hud-info .coin { width: 0.85em; height: 0.85em; box-shadow: 0 0 0 1px #6d0008; }
