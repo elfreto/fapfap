@@ -719,3 +719,31 @@ button.card { cursor: pointer; }
 .outcome-low b { color: var(--red); font-size: 1.15rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.04em; }
 .outcome-low .btn { width: 100%; }
 .outcome-low-err { color: #b00; font-weight: 700; }
+
+/* Revoir une manche terminée */
+.hist-replay { justify-self: start; margin-top: 2px; border: 1px solid var(--accent); background: #ff2d3a1a; color: #fff; border-radius: 12px; padding: 8px 14px; font-weight: 800; cursor: pointer; }
+.rp-box { width: min(520px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; display: grid; gap: 12px; text-align: left; }
+.rp-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.rp-head h2 { margin: 0; }
+.rp-caption { margin: 0; min-height: 2.6em; font-weight: 800; text-align: center; }
+.rp-trick { display: grid; justify-items: center; gap: 6px; padding: 12px; border-radius: 16px; background: #0f0f10; border: 1px solid var(--navy-line); min-height: 140px; align-content: center; }
+.rp-trick-no { font-size: 0.75rem; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.rp-trick-cards { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.rp-play { display: grid; justify-items: center; gap: 4px; font-size: 0.8rem; color: var(--muted); }
+.rp-play .is-winner { outline: 3px solid #f2c14e; outline-offset: 2px; }
+.rp-trick-win { font-weight: 800; color: #f2c14e; font-size: 0.9rem; }
+.rp-hands { display: grid; gap: 8px; }
+.rp-hand { display: grid; gap: 6px; padding: 8px 10px; border-radius: 12px; border: 1px solid #ffffff1a; background: #ffffff08; }
+.rp-hand.turn { border-color: var(--accent); }
+.rp-hand.win { border-color: #f2c14e; background: #f2c14e14; }
+.rp-hand-name { display: flex; align-items: center; gap: 6px; }
+.rp-net { margin-left: auto; font-variant-numeric: tabular-nums; }
+.rp-tag { font-size: 0.7rem; padding: 1px 6px; border-radius: 6px; background: #ffffff22; text-transform: uppercase; }
+.rp-cards { display: flex; gap: 4px; flex-wrap: wrap; }
+.rp-cards > span { transition: opacity 0.2s; }
+.rp-gone { opacity: 0.18; }
+.rp-controls { display: flex; gap: 8px; justify-content: center; }
+.rp-controls button { min-width: 44px; padding: 10px 12px; border-radius: 12px; border: 1px solid #ffffff2a; background: #0006; color: #fff; font-weight: 800; cursor: pointer; }
+.rp-controls button:disabled { opacity: 0.35; cursor: default; }
+.rp-controls .rp-play-btn { min-width: 96px; background: var(--accent); border-color: var(--accent); }
+.rp-progress { margin: 0; text-align: center; }

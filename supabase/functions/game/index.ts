@@ -39,7 +39,8 @@ const ONLINE_MS = 3 * 60_000;
 const BONUS_AMOUNTS = [100, 200];
 /** Manches par page d'historique. */
 const HISTORY_PAGE = 30;
-const HISTORY_COLS = "id, table_id, round_no, stake, players, winner, reason, payout, special, commission, created_at";
+// replay_v : version du déroulé enregistré (null pour les manches qu'on ne peut pas revoir).
+const HISTORY_COLS = "id, table_id, round_no, stake, players, winner, reason, payout, special, commission, created_at, replay_v:replay->v";
 
 class HttpError extends Error {
   constructor(public status: number, message: string, public code?: string) {
@@ -308,6 +309,8 @@ async function commit(
         payout: r.result.payout,
         special: r.result.special ? (E.SPECIAL_RULES.find((s) => s.kind === r.result!.special!.special.kind)?.label ?? null) : null,
         commission: r.result.settlement.commission,
+        // Déroulé pour « Revoir la manche » : mains distribuées, plis carte par carte, abandons.
+        replay: { v: 1, dealt: r.dealtHands, tricks: r.tricks, abandoned: r.abandoned, lateAbandoned: r.lateAbandoned ?? [] },
       }
     : null;
   const { error } = await db.rpc("commit_table", {
@@ -690,6 +693,16 @@ async function handle(body: Record<string, unknown>, caller: string) {
       const { data, error } = await q.order("id", { ascending: false }).limit(HISTORY_PAGE);
       if (error) throw error;
       return { me: p, rounds: data, more: (data ?? []).length === HISTORY_PAGE };
+    }
+    case "round_replay": {
+      // Déroulé d'une manche terminée : réservé aux joueurs de la manche et à l'administrateur.
+      const p = await auth(body.token);
+      const { data, error } = await db.from("round_history").select(`${HISTORY_COLS}, player_ids, replay`).eq("id", Number(body.id)).maybeSingle();
+      if (error) throw error;
+      if (!data || (!p.is_admin && !(data.player_ids as string[]).includes(p.id))) throw new HttpError(404, "Manche introuvable");
+      if (!data.replay) throw new HttpError(400, "Cette manche a été jouée avant l'enregistrement du déroulé : elle ne peut pas être revue");
+      const { player_ids: _ids, ...round } = data;
+      return { round };
     }
     case "admin_history": {
       // Tous les historiques, ou ceux d'un joueur (player).

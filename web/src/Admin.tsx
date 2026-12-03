@@ -463,7 +463,7 @@ function AllHistory({
           <span className="muted small">Toutes les manches, les plus récentes d'abord. Touchez un pseudo pour ne voir que ses manches.</span>
         )}
       </div>
-      <HistoryList rounds={h.rounds} more={h.more} busy={h.busy} error={h.error} onMore={() => void h.loadMore()} onPlayer={onPlayer} meId={player ?? undefined} />
+      <HistoryList token={token} rounds={h.rounds} more={h.more} busy={h.busy} error={h.error} onMore={() => void h.loadMore()} onPlayer={onPlayer} meId={player ?? undefined} />
     </>
   );
 }
