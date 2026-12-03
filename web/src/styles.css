@@ -713,3 +713,9 @@ button.card { cursor: pointer; }
 .hist-more { justify-self: center; }
 .up { color: #4ade80; }
 .down { color: #f87171; }
+
+/* Fin de manche : solde insuffisant pour la suivante */
+.outcome-low { width: 100%; display: grid; gap: 8px; justify-items: center; padding: 12px 14px; border-radius: 14px; background: #fde2e2; border: 2px solid var(--red); color: #000; font-size: 0.92rem; }
+.outcome-low b { color: var(--red); font-size: 1.15rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.04em; }
+.outcome-low .btn { width: 100%; }
+.outcome-low-err { color: #b00; font-weight: 700; }

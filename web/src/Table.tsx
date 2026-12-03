@@ -1,5 +1,5 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { type Card, SPECIAL_RULES, cardId, requiredBalance, sameCard, tableAmounts } from "@fapfap/engine";
+import { type Card, SPECIAL_RULES, STARTING_CREDITS, cardId, requiredBalance, sameCard, tableAmounts } from "@fapfap/engine";
 import { ApiError, type TableView, call, realtimeClient } from "./api.ts";
 import { Avatar, type AvatarChoice, AvatarPicker } from "./Avatar.tsx";
 import { CardFace, sortHand, cardLabel } from "./cards.tsx";
@@ -588,6 +588,11 @@ export function Table({
             onNext={() => act("ready")}
             canNext={canStart}
             waiting={iReady ? readyLeft : undefined}
+            lowBalance={seated && !myBalanceOk ? { balance: table.balances[me.id] ?? 0, needed: requiredBalance(table.stake) } : null}
+            onReload={async () => {
+              await call("reload", { token });
+              await refresh();
+            }}
           />
         </div>
       )}
@@ -670,10 +675,16 @@ function Outcome({
   onNext,
   canNext,
   waiting,
+  lowBalance,
+  onReload,
 }: {
   view: TableView;
   name: (id: string) => string;
   won: boolean;
+  /** Solde sous 2 × la mise après la manche : on ne peut pas jouer la suivante. */
+  lowBalance: { balance: number; needed: number } | null;
+  /** Recharge gratuite du prototype (jusqu'à 10 000 crédits). */
+  onReload: () => Promise<void>;
   gross: number;
   onHide: () => void;
   onNext: () => void;
@@ -683,6 +694,10 @@ function Outcome({
 }) {
   const res = view.table.round!.result!;
   const special = res.special ? SPECIAL_RULES.find((r) => r.kind === res.special!.special.kind) : null;
+  const [reloading, setReloading] = useState(false);
+  const [reloadError, setReloadError] = useState<string | null>(null);
+  // La recharge remonte le solde à 10 000 : utile seulement en dessous, et si 10 000 suffit pour la mise.
+  const canReload = !!lowBalance && lowBalance.balance < STARTING_CREDITS && STARTING_CREDITS >= lowBalance.needed;
   return (
     <div className={`outcome ${won ? "win" : "lost"}`}>
       <p className="outcome-round">Manche n°{view.table.roundNo}</p>
@@ -698,6 +713,37 @@ function Outcome({
           <p className="outcome-special">Victoire spéciale : {special?.label ?? ""}</p>
           <AllHands view={view} name={name} />
         </>
+      )}
+      {lowBalance && (
+        <div className="outcome-low" role="alert">
+          <b>Solde insuffisant</b>
+          <span>
+            Ton solde ({fmt(lowBalance.balance)}) est inférieur à 2 × la mise ({fmt(lowBalance.needed)}) : tu ne peux pas jouer la manche suivante.
+          </span>
+          {canReload ? (
+            <button
+              type="button"
+              className="btn primary"
+              disabled={reloading}
+              onClick={async () => {
+                setReloading(true);
+                setReloadError(null);
+                try {
+                  await onReload();
+                } catch (e) {
+                  setReloadError(e instanceof Error ? e.message : String(e));
+                } finally {
+                  setReloading(false);
+                }
+              }}
+            >
+              {reloading ? "Recharge…" : `Recharger mon compte (${fmt(STARTING_CREDITS)})`}
+            </button>
+          ) : (
+            <span>Pour recharger, quitte la table et fais un dépôt : Profil › Dépôt et retrait.</span>
+          )}
+          {reloadError && <span className="outcome-low-err">{reloadError}</span>}
+        </div>
       )}
       <div className="outcome-actions">
         <button type="button" className="btn ghost" onClick={onHide}>
