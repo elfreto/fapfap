@@ -267,7 +267,12 @@ export function Table({
   }, [phase, dealing, iWon, inRound, resultKey, isKorat]);
 
   // Places autour de la table : moi en bas, puis les autres dans l'ordre de jeu, sens inverse des aiguilles d'une montre (droite, haut, gauche).
-  const sides = useMemo(() => seatLayout(table.seats, round?.players.map((p) => p.id) ?? [], me.id, table.capacity), [table.seats, round, me.id, table.capacity]);
+  // Un joueur qui a quitté la table n'y apparaît plus. Pendant la manche en cours, sa place reste vide
+  // mais ses cartes déjà posées restent visibles (elles comptent pour l'enseigne demandée).
+  const sides = useMemo(
+    () => seatLayout(table.seats, round && !round.result ? round.players.map((p) => p.id) : [], me.id, table.capacity),
+    [table.seats, round, me.id, table.capacity],
+  );
   const playsBy = useMemo(() => {
     const m: Record<string, Array<{ card: Card; trick: number; won: boolean }>> = {};
     for (const t of round?.tricks ?? []) {
@@ -402,10 +407,13 @@ export function Table({
             )}
           </div>
 
-          {sides.map(({ side, id }) => {
+          {sides.map(({ side, id: who }) => {
+            // Joueur parti en cours de manche : place libre, seules ses cartes posées restent.
+            const gone = !!who && !table.seats.includes(who);
+            const id = gone ? null : who;
             const rp = id ? round?.players.find((p) => p.id === id) : undefined;
             const isTurn = !!id && active && round!.turn === id;
-            const plays = id ? playsBy[id] ?? [] : [];
+            const plays = who ? playsBy[who] ?? [] : [];
             return (
               <div key={side} className={`seat seat-${side} ${rp?.abandoned || (id && !rp && isPassing(id)) ? "out" : ""}`}>
                 <div className={`badge ${isTurn ? "turn" : ""} ${id ? "" : "empty"}`}>
