@@ -175,6 +175,11 @@ export function Table({
   // Distribution animée, synchronisée avec le son de distribution (lancés ensemble au début de chaque manche).
   const [dealStart, setDealStart] = useState<number | null>(null);
   const [dealNow, setDealNow] = useState(0);
+  // Dernière manche dont la distribution a été lancée. Si la vue reçue est déjà une nouvelle manche (rendu en cours,
+  // avant l'effet qui lance la distribution), on est en distribution dès ce rendu : sinon une victoire spéciale
+  // dès la donne déclencherait les sons et l'alerte de fin de manche avant l'animation.
+  const [dealtRound, setDealtRound] = useState(table.roundNo);
+  const pendingDeal = table.roundNo !== dealtRound;
   useEffect(() => {
     if (dealStart === null) return;
     setDealNow(dealStart);
@@ -185,7 +190,7 @@ export function Table({
     }, 50);
     return () => clearInterval(t);
   }, [dealStart]);
-  const dealElapsed = dealStart === null ? Infinity : dealNow - dealStart;
+  const dealElapsed = pendingDeal ? 0 : dealStart === null ? Infinity : dealNow - dealStart;
   const dealing = dealElapsed < DEAL_FLIP_MS;
   const flipping = !dealing && dealElapsed < DEAL_FLIP_MS + FLIP_MS;
   /**
@@ -224,13 +229,13 @@ export function Table({
   useEffect(() => {
     const prev = lastSeen.current;
     lastSeen.current = { roundNo: table.roundNo, plays: playCount };
+    if (table.roundNo !== dealtRound) setDealtRound(table.roundNo);
     if (!prev || !round) return; // rien à l'ouverture de la table
     if (table.roundNo !== prev.roundNo) {
       playDeal(round.players.length * 5);
       setDealStart(Date.now());
-    }
-    else if (playCount > prev.plays) playCard();
-  }, [table.roundNo, playCount, round]);
+    } else if (playCount > prev.plays) playCard();
+  }, [table.roundNo, playCount, round, dealtRound]);
 
   // Musique de fond en boucle tant qu'on est à la table, y compris entre les manches ; arrêtée en quittant la table.
   useEffect(() => {
