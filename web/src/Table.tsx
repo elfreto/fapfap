@@ -316,7 +316,7 @@ export function Table({
 
   return (
     <main className="game">
-      <div className="hud hud-right">
+      <div className="hud hud-left">
         <dl className="hud-info">
           <div>
             <dt>Caisse Korat</dt>
