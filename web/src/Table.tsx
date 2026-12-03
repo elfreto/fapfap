@@ -27,7 +27,17 @@ export function Table({
 }) {
   const { table, me, legal } = view;
   const hand = useMemo(() => sortHand(view.hand), [view.hand]);
-  const round = table.round;
+  // Manche terminée qu'on n'affiche plus (décision LeCerf) : à l'arrivée sur la table (retour, page rechargée)
+  // et, pour tous, dès qu'un joueur quitte ou rejoint la table après la fin de la manche. La table repart vide.
+  const [clearedRound, setClearedRound] = useState<number | null>(() => (table.round?.result ? table.roundNo : null));
+  const seatsKey = table.seats.join(",");
+  const lastSeats = useRef(seatsKey);
+  useEffect(() => {
+    if (lastSeats.current === seatsKey) return;
+    lastSeats.current = seatsKey;
+    if (table.round?.result) setClearedRound(table.roundNo);
+  }, [seatsKey, table.round, table.roundNo]);
+  const round = table.round?.result && clearedRound === table.roundNo ? null : table.round;
   const code = table.id;
   const [error, setError] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
