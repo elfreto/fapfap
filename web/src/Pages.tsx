@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { STAKES, STARTING_CREDITS, TABLE_PASSWORD_MAX, checkTablePassword, requiredBalance } from "@fapfap/engine";
+import { STAKES, TABLE_PASSWORD_MAX, checkTablePassword, requiredBalance } from "@fapfap/engine";
 import { ApiError, type LobbyTable, type Me, type ProfileData, call } from "./api.ts";
 import { Avatar, type AvatarChoice, AvatarPicker } from "./Avatar.tsx";
 import { ChangePassword, SetPassword } from "./Login.tsx";
@@ -96,7 +96,7 @@ function SuitBadge({ suit, label }: { suit: SuitId; label: string }) {
  * koubi en bas, tchaka à droite), le joueur et son solde, les boutons Jouer et Règle du jeu, puis le Korat.
  * Palette noir, rouge, sombre et brillant.
  */
-export function HomePage(props: { me: Me; onPage: (p: MainPage) => void; onRules: () => void }) {
+export function HomePage(props: { me: Me; onPage: (p: MainPage) => void; onRules: () => void; onDeposit: () => void }) {
   const { me } = props;
   return (
     <main className="screen page-screen home-screen">
@@ -120,6 +120,12 @@ export function HomePage(props: { me: Me; onPage: (p: MainPage) => void; onRules
             <b>{fmt(me.balance)}</b> <small>crédits</small>
           </span>
         </button>
+
+        {me.balance < requiredBalance(STAKES[0]) && (
+          <button type="button" className="btn primary home-deposit" onClick={props.onDeposit}>
+            Recharger mon compte (dépôt) pour jouer
+          </button>
+        )}
 
         <div className="home-actions">
           <button type="button" className="home-btn home-btn-play" onClick={() => props.onPage("salon")}>
@@ -436,7 +442,6 @@ export function ProfilePage(props: {
   onMe: (me: Me) => void;
   onPage: (p: MainPage) => void;
   onTransactions: () => void;
-  onReload: () => void;
   onHistory: () => void;
   onAvatar: (choice: AvatarChoice) => Promise<void>;
   onSetPassword: (password: string) => Promise<void>;
@@ -526,11 +531,6 @@ export function ProfilePage(props: {
           <button type="button" className="btn" onClick={props.onTransactions}>
             Dépôt et retrait
           </button>
-          {me.balance < STARTING_CREDITS && (
-            <button type="button" className="btn" onClick={props.onReload}>
-              Recharger à {fmt(STARTING_CREDITS)} (prototype)
-            </button>
-          )}
           {!me.has_login && <SetPassword onSave={props.onSetPassword} />}
           {me.has_login &&
             !me.auth_provider &&

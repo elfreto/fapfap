@@ -609,13 +609,8 @@ async function handle(body: Record<string, unknown>, caller: string) {
       return { me: p, profile: { createdAt: info.data.created_at, ...stats.data } };
     }
     case "reload": {
-      const p = await auth(body.token);
-      if (p.balance >= E.STARTING_CREDITS) throw new HttpError(400, "Recharge possible seulement sous 10 000 crédits");
-      const amount = E.STARTING_CREDITS - p.balance;
-      const { error } = await db.from("players").update({ balance: E.STARTING_CREDITS }).eq("id", p.id).eq("balance", p.balance);
-      if (error) throw error;
-      await db.from("ledger").insert({ player_id: p.id, amount, reason: "recharge" });
-      return { me: { ...p, balance: E.STARTING_CREDITS } };
+      // Mode réel : plus de recharge gratuite, on recharge son compte par un dépôt.
+      throw new HttpError(400, "La recharge se fait par un dépôt : Profil › Dépôt et retrait");
     }
     case "transactions": {
       const p = await auth(body.token);

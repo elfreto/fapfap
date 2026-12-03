@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  CREDIT_RATE_LABEL,
   DEPOSIT_MAX,
   DEPOSIT_MIN,
   PAYMENT_METHODS,
@@ -176,7 +177,7 @@ function Accueil({
           {hidden ? "••••" : fmt(me.balance)}
           <span className="coin" />
         </div>
-        <div className="tx-reserved">{reserved > 0 ? `${fmt(reserved)} réservés` : "crédits virtuels"}</div>
+        <div className="tx-reserved">{reserved > 0 ? `${fmt(reserved)} réservés` : CREDIT_RATE_LABEL}</div>
         <div className="tx-chips" aria-hidden="true">
           <span />
           <span />
@@ -233,7 +234,6 @@ function Accueil({
           </ul>
         )}
       </section>
-      <p className="muted small tx-proto">Prototype : crédits virtuels, sans valeur.</p>
     </>
   );
 }
@@ -309,7 +309,7 @@ function Depot({ token, accounts, onDone }: { token: string; accounts: PaymentAc
           }}
         >
           <p className="tx-lead">Indique le montant que tu souhaites ajouter à ton solde.</p>
-          <label htmlFor="dep-amount">Montant en crédits</label>
+          <label htmlFor="dep-amount">Montant en crédits ({CREDIT_RATE_LABEL})</label>
           <AmountInput id="dep-amount" value={amount} onChange={setAmount} autoFocus />
           <p className="tx-hint">
             De {fmt(DEPOSIT_MIN)} à {fmt(DEPOSIT_MAX)}
@@ -413,7 +413,7 @@ function Retrait({ token, me, onDone }: { token: string; me: Me; onDone: (me: Me
       <p className="tx-kicker">Retirer des fonds</p>
       <h2>Demande de retrait</h2>
       <p className="tx-lead">Le montant sera bloqué jusqu'au traitement de ta demande.</p>
-      <label htmlFor="ret-amount">Montant en crédits</label>
+      <label htmlFor="ret-amount">Montant en crédits ({CREDIT_RATE_LABEL})</label>
       <AmountInput id="ret-amount" value={amount} onChange={setAmount} />
       <div className="tx-row">
         <span>Solde retirable</span>

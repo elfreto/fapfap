@@ -49,7 +49,7 @@ export function Welcome(props: {
         <h1 className="logo">
           FapFap <span>♣♦♥♠</span>
         </h1>
-        <p className="muted">Prototype de test entre amis. Crédits virtuels, sans aucune valeur.</p>
+        <p className="muted">Le jeu de cartes à 5 plis, en ligne entre amis.</p>
         {props.hasInvite && <p className="notice">Tu as été invité à une table. Connecte-toi ou crée un compte pour la rejoindre.</p>}
 
         <div className="seg" role="tablist">

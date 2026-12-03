@@ -1,5 +1,5 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { type Card, SPECIAL_RULES, STARTING_CREDITS, cardId, requiredBalance, sameCard, tableAmounts } from "@fapfap/engine";
+import { type Card, SPECIAL_RULES, cardId, requiredBalance, sameCard, tableAmounts } from "@fapfap/engine";
 import { ApiError, type TableView, call, realtimeClient } from "./api.ts";
 import { Avatar, type AvatarChoice, AvatarPicker } from "./Avatar.tsx";
 import { CardFace, sortHand, cardLabel } from "./cards.tsx";
@@ -48,7 +48,6 @@ export function Table({
   const [now, setNow] = useState(Date.now());
   const [copied, setCopied] = useState(false);
   const [menu, setMenu] = useState(false);
-  const [reloading, setReloading] = useState(false);
   const [deposit, setDeposit] = useState(false);
   const [picker, setPicker] = useState(false);
   const [mute, setMute] = useState(isMuted);
@@ -586,37 +585,15 @@ export function Table({
                 <p>
                   <b>Solde insuffisant</b> : il faut au moins {fmt(requiredBalance(table.stake))} crédits (2 × la mise) pour jouer à cette table.
                 </p>
-                {(table.balances[me.id] ?? me.balance) < STARTING_CREDITS && STARTING_CREDITS >= requiredBalance(table.stake) ? (
-                  <button
-                    type="button"
-                    className="btn primary"
-                    disabled={reloading}
-                    onClick={async () => {
-                      setReloading(true);
-                      setError(null);
-                      try {
-                        await call("reload", { token });
-                        await refresh();
-                        setMenu(false);
-                      } catch (e) {
-                        setError(e instanceof Error ? e.message : String(e));
-                      } finally {
-                        setReloading(false);
-                      }
-                    }}
-                  >
-                    {reloading ? "Recharge…" : `Recharger le compte (${fmt(STARTING_CREDITS)})`}
-                  </button>
-                ) : null}
                 <button
                   type="button"
-                  className="btn"
+                  className="btn primary"
                   onClick={() => {
                     setMenu(false);
                     setDeposit(true);
                   }}
                 >
-                  Faire un dépôt
+                  Recharger le compte (dépôt)
                 </button>
               </div>
             )}
@@ -649,10 +626,6 @@ export function Table({
             canNext={canStart}
             waiting={iReady ? readyLeft : undefined}
             lowBalance={seated && !myBalanceOk ? { balance: table.balances[me.id] ?? 0, needed: requiredBalance(table.stake) } : null}
-            onReload={async () => {
-              await call("reload", { token });
-              await refresh();
-            }}
             onDeposit={() => setDeposit(true)}
           />
         </div>
@@ -746,7 +719,6 @@ function Outcome({
   canNext,
   waiting,
   lowBalance,
-  onReload,
   onDeposit,
 }: {
   view: TableView;
@@ -754,9 +726,7 @@ function Outcome({
   won: boolean;
   /** Solde sous 2 × la mise après la manche : on ne peut pas jouer la suivante. */
   lowBalance: { balance: number; needed: number } | null;
-  /** Recharge gratuite du prototype (jusqu'à 10 000 crédits). */
-  onReload: () => Promise<void>;
-  /** Dépôt sans quitter la table. */
+  /** Recharge = dépôt, sans quitter la table. */
   onDeposit: () => void;
   gross: number;
   onHide: () => void;
@@ -767,10 +737,6 @@ function Outcome({
 }) {
   const res = view.table.round!.result!;
   const special = res.special ? SPECIAL_RULES.find((r) => r.kind === res.special!.special.kind) : null;
-  const [reloading, setReloading] = useState(false);
-  const [reloadError, setReloadError] = useState<string | null>(null);
-  // La recharge remonte le solde à 10 000 : utile seulement en dessous, et si 10 000 suffit pour la mise.
-  const canReload = !!lowBalance && lowBalance.balance < STARTING_CREDITS && STARTING_CREDITS >= lowBalance.needed;
   return (
     <div className={`outcome ${won ? "win" : "lost"}`}>
       <p className="outcome-round">Manche n°{view.table.roundNo}</p>
@@ -793,30 +759,9 @@ function Outcome({
           <span>
             Ton solde ({fmt(lowBalance.balance)}) est inférieur à 2 × la mise ({fmt(lowBalance.needed)}) : tu ne peux pas jouer la manche suivante.
           </span>
-          {canReload ? (
-            <button
-              type="button"
-              className="btn primary"
-              disabled={reloading}
-              onClick={async () => {
-                setReloading(true);
-                setReloadError(null);
-                try {
-                  await onReload();
-                } catch (e) {
-                  setReloadError(e instanceof Error ? e.message : String(e));
-                } finally {
-                  setReloading(false);
-                }
-              }}
-            >
-              {reloading ? "Recharge…" : `Recharger mon compte (${fmt(STARTING_CREDITS)})`}
-            </button>
-          ) : null}
-          <button type="button" className="btn" onClick={onDeposit}>
-            Faire un dépôt
+          <button type="button" className="btn primary" onClick={onDeposit}>
+            Recharger mon compte (dépôt)
           </button>
-          {reloadError && <span className="outcome-low-err">{reloadError}</span>}
         </div>
       )}
       <div className="outcome-actions">
