@@ -316,12 +316,7 @@ export function Table({
 
   return (
     <main className="game">
-      <div className="hud hud-left">
-        <button type="button" className="hud-btn" aria-label="Menu" onClick={() => setMenu(true)}>
-          <span className="burger" />
-        </button>
-      </div>
-      <div className="hud hud-right">
+      <div className="hud hud-center">
         <dl className="hud-info">
           <div>
             <dt>Caisse Korat</dt>
@@ -332,11 +327,8 @@ export function Table({
             <dd>{fmt(table.stake)}</dd>
           </div>
           <div>
-            <dt>Solde disponible</dt>
-            <dd>
-              <span className="coin" />
-              {fmt(available)}
-            </dd>
+            <dt>Solde</dt>
+            <dd>{fmt(available)}</dd>
           </div>
         </dl>
       </div>
@@ -352,9 +344,6 @@ export function Table({
         <div className="board">
           <div className="rail rail-l" />
           <div className="rail rail-r" />
-          {Array.from({ length: 8 }, (_, i) => (
-            <span key={i} className={`cup cup-${i}`} aria-hidden="true" />
-          ))}
           <div className="felt">
             <span className="chevrons chevrons-near" />
             <span className="chevrons chevrons-far" />
@@ -519,9 +508,6 @@ export function Table({
       </div>
 
       <nav className="actions">
-        <button type="button" className="act act-blue" onClick={() => setShowRules(true)}>
-          <span className="ico">?</span> Règles
-        </button>
         <button type="button" className="act act-green" disabled={!canPlaySelected && !canStart} onClick={jouer}>
           <span className="ico play" /> Jouer
         </button>

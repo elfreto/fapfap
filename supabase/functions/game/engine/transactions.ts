@@ -15,11 +15,15 @@ export interface PaymentMethodInfo {
   account: "phone" | "email";
 }
 
-export const PAYMENT_METHODS: readonly PaymentMethodInfo[] = [
+/** Tous les moyens connus, y compris ceux retirés (pour afficher l'historique). */
+export const KNOWN_PAYMENT_METHODS: readonly PaymentMethodInfo[] = [
   { id: "paypal", label: "PayPal", account: "email" },
   { id: "mobile_money", label: "Mobile Money", account: "phone" },
   { id: "orange_money", label: "Orange Money", account: "phone" },
 ];
+
+/** Moyens proposés pour les nouveaux dépôts et retraits (PayPal retiré par LeCerf le 03/12/2026). */
+export const PAYMENT_METHODS: readonly PaymentMethodInfo[] = KNOWN_PAYMENT_METHODS.filter((m) => m.id !== "paypal");
 
 export const STATUS_LABELS: Record<TransactionStatus, string> = {
   en_attente: "En attente",
@@ -35,7 +39,7 @@ export const WITHDRAW_MIN = 1_000;
 export const MAX_PENDING = 3;
 
 export function methodInfo(id: string): PaymentMethodInfo | undefined {
-  return PAYMENT_METHODS.find((m) => m.id === id);
+  return KNOWN_PAYMENT_METHODS.find((m) => m.id === id);
 }
 
 /** Numéro de téléphone : chiffres seulement (indicatif compris), 8 à 15 chiffres. */
@@ -77,7 +81,7 @@ export function checkRequest(
 ): string | null {
   const amountProblem = checkAmount(kind, r.amount, available);
   if (amountProblem) return amountProblem;
-  const m = methodInfo(r.method);
+  const m = PAYMENT_METHODS.find((x) => x.id === r.method);
   if (!m) return "Choisis un moyen de paiement";
   if (kind === "depot") {
     if (!cleanReference(r.reference ?? "")) return "Saisis la référence du transfert";

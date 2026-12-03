@@ -14,7 +14,7 @@ function errText(e: unknown) {
 }
 
 /** Page admin : valider ou refuser les dépôts et retraits, saisir les coordonnées de dépôt. */
-export function Admin({ token, onBack }: { token: string; onBack: () => void }) {
+export function Admin({ token, onBack, nav }: { token: string; onBack: () => void; nav?: React.ReactNode }) {
   const [tab, setTab] = useState<Tab>("attente");
   const [pending, setPending] = useState<AdminTransaction[] | null>(null);
   const [done, setDone] = useState<AdminTransaction[]>([]);
@@ -54,7 +54,7 @@ export function Admin({ token, onBack }: { token: string; onBack: () => void }) 
   const count = pending?.length ?? 0;
   const reserved = (pending ?? []).filter((t) => t.kind === "retrait").reduce((sum, t) => sum + t.amount, 0);
   return (
-    <main className="screen tx-screen adm-screen">
+    <main className={`screen tx-screen adm-screen${nav ? " with-nav" : ""}`}>
       <header className="tx-head">
         <button type="button" className="tx-icon" aria-label="Retour" onClick={onBack}>
           ‹
@@ -150,6 +150,7 @@ export function Admin({ token, onBack }: { token: string; onBack: () => void }) 
           }}
         />
       )}
+      {nav}
     </main>
   );
 }
