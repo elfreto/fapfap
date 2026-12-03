@@ -4,7 +4,7 @@
  */
 export const PSEUDO_MIN = 3;
 export const PSEUDO_MAX = 20;
-export const PASSWORD_MIN = 6;
+export const PASSWORD_MIN = 8;
 export const PASSWORD_MAX = 72;
 
 export type LoginProvider = "google" | "facebook";

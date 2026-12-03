@@ -27,7 +27,8 @@ const REGISTRATIONS_PER_DAY = 15;
 /** Essais de connexion par mot de passe : par connexion et par pseudo, sur 15 minutes. */
 const LOGIN_TRIES_PER_CALLER = 20;
 const LOGIN_TRIES_PER_PSEUDO = 10;
-const PBKDF2_ITERATIONS = 100_000;
+// Recommandation OWASP pour PBKDF2-SHA256. Les anciens hachages (100 000) restent valides : le nombre est stocké avec.
+const PBKDF2_ITERATIONS = 600_000;
 /** Essais de mot de passe de table privée, par connexion, sur 15 minutes. */
 const TABLE_PASSWORD_TRIES = 20;
 /** Les tables fermées sont supprimées après ce délai. */
@@ -639,6 +640,9 @@ async function handle(body: Record<string, unknown>, caller: string) {
       const problem = E.checkRequest(kind, req, p.balance);
       if (problem) throw new HttpError(400, problem);
       if (kind === "retrait" && p.table_id) throw new HttpError(400, "Quitte ta table avant de demander un retrait");
+      // Un joueur qui a quitté une manche en cours lui doit encore sa part : pas de retrait avant la fin de la manche,
+      // sinon le règlement ferait passer son solde sous zéro et bloquerait la table.
+      if (kind === "retrait" && (await engagedTable(p.id))) throw new HttpError(400, "Attends la fin de la manche que tu as quittée avant de demander un retrait");
       const { data, error } = await db.rpc("request_transaction", {
         p_player: p.id,
         p_kind: kind,
