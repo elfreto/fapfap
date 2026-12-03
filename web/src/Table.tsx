@@ -327,7 +327,7 @@ export function Table({
             <dd>{fmt(table.stake)}</dd>
           </div>
           <div>
-            <dt>Solde disponible</dt>
+            <dt>Solde</dt>
             <dd>{fmt(available)}</dd>
           </div>
         </dl>
