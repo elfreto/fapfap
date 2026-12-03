@@ -8,6 +8,35 @@ export function Rules({ onClose }: { onClose: () => void }) {
             Fermer
           </button>
         </div>
+        <RulesBody />
+      </div>
+    </div>
+  );
+}
+
+/** Page « Règle du jeu » (/regles), ouverte depuis l'accueil. */
+export function RulesPage({ onBack, nav }: { onBack: () => void; nav: React.ReactNode }) {
+  return (
+    <main className="screen page-screen">
+      <div className="tx-screen">
+        <header className="tx-head page-head">
+          <button type="button" className="tx-icon" aria-label="Retour" onClick={onBack}>
+            ‹
+          </button>
+          <h1>Règle du jeu</h1>
+        </header>
+        <article className="tx-card rules rules-page">
+          <RulesBody />
+        </article>
+      </div>
+      {nav}
+    </main>
+  );
+}
+
+function RulesBody() {
+  return (
+    <>
         <h3>Le paquet</h3>
         <p>
           31 cartes : Tchaka ♣, Zing ♦ et Koubi ♥ de 3 à 10, Black ♠ de 3 à 9. Du plus faible au plus fort : 3, 4, 5, 6, 7,
@@ -65,7 +94,6 @@ export function Rules({ onClose }: { onClose: () => void }) {
           </li>
         </ul>
         <p className="muted">Les crédits sont virtuels : ils n'ont aucune valeur et ne peuvent pas être échangés contre de l'argent.</p>
-      </div>
-    </div>
+    </>
   );
 }

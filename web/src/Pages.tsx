@@ -4,7 +4,7 @@ import { ApiError, type LobbyTable, type Me, type ProfileData, call } from "./ap
 import { Avatar, type AvatarChoice, AvatarPicker } from "./Avatar.tsx";
 import { ChangePassword, SetPassword } from "./Login.tsx";
 
-export type MainPage = "home" | "salon" | "profil";
+export type MainPage = "home" | "salon" | "profil" | "admin";
 
 const fmt = (n: number) => n.toLocaleString("fr-FR");
 const dayFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric" });
@@ -13,15 +13,16 @@ function errText(e: unknown) {
   return e instanceof Error ? e.message : String(e);
 }
 
-/** Barre de navigation commune aux pages Accueil, Salon et Profil. */
-export function NavBar({ page, onPage }: { page: MainPage; onPage: (p: MainPage) => void }) {
+/** Barre de navigation commune aux pages ; l'onglet Administration n'apparaît que pour les administrateurs. */
+export function NavBar({ page, onPage, isAdmin = false }: { page: MainPage | null; onPage: (p: MainPage) => void; isAdmin?: boolean }) {
   const items: Array<{ id: MainPage; label: string; icon: string }> = [
     { id: "home", label: "Accueil", icon: "⌂" },
     { id: "salon", label: "Salon", icon: "♣" },
     { id: "profil", label: "Profil", icon: "☺" },
   ];
+  if (isAdmin) items.push({ id: "admin", label: "Admin", icon: "⚙" });
   return (
-    <nav className="nav-bar" aria-label="Pages">
+    <nav className="nav-bar" aria-label="Pages" style={{ gridTemplateColumns: `repeat(${items.length}, 1fr)` }}>
       {items.map((it) => (
         <button key={it.id} type="button" className={page === it.id ? "on" : ""} aria-current={page === it.id ? "page" : undefined} onClick={() => onPage(it.id)}>
           <span aria-hidden="true">{it.icon}</span>
@@ -41,57 +42,108 @@ function PageHead({ title, children }: { title: string; children?: React.ReactNo
   );
 }
 
-/** Accueil : solde et accès rapides. */
-export function HomePage(props: {
-  me: Me;
-  busy: boolean;
-  onPage: (p: MainPage) => void;
-  onTransactions: () => void;
-  onAdmin: () => void;
-  onReload: () => void;
-  onSetPassword: (password: string) => Promise<void>;
-  onRules: () => void;
-  rules: React.ReactNode;
-}) {
+type SuitId = "zing" | "black" | "koubi" | "tchaka";
+
+/** Formes des 4 enseignes (cadre 100 × 100). */
+const SUIT_PATH: Record<SuitId, string> = {
+  zing: "M50 3 Q66 30 89 50 Q66 70 50 97 Q34 70 11 50 Q34 30 50 3Z",
+  koubi: "M50 90 C20 68 5 52 5 33 C5 18 16 8 30 8 C40 8 47 14 50 23 C53 14 60 8 70 8 C84 8 95 18 95 33 C95 52 80 68 50 90Z",
+  black:
+    "M50 4 C78 28 94 42 94 59 C94 73 84 81 72 81 C63 81 56 77 52.5 70 C53.5 80 57.5 88 66 95 L34 95 C42.5 88 46.5 80 47.5 70 C44 77 37 81 28 81 C16 81 6 73 6 59 C6 42 22 28 50 4Z",
+  tchaka:
+    "M50 7 A19 19 0 0 1 64.5 38.3 A19 19 0 1 1 53.6 69 C54.5 81 58.5 89 66 95 L34 95 C41.5 89 45.5 81 46.4 69 A19 19 0 1 1 35.5 38.3 A19 19 0 0 1 50 7Z",
+};
+
+/** Enseigne brillante : rouge (zing, koubi) ou noire (black, tchaka), avec reflet. */
+function SuitBadge({ suit, label }: { suit: SuitId; label: string }) {
+  const red = suit === "zing" || suit === "koubi";
+  const g = `hs-${suit}`;
+  return (
+    <svg className={`home-suit home-suit-${suit} ${red ? "is-red" : "is-black"}`} viewBox="0 0 100 100" role="img" aria-label={label}>
+      <defs>
+        <linearGradient id={`${g}-f`} x1="0" y1="0" x2="0.35" y2="1">
+          {red ? (
+            <>
+              <stop offset="0" stopColor="#ff7a7e" />
+              <stop offset="0.38" stopColor="#e3101c" />
+              <stop offset="1" stopColor="#6d0008" />
+            </>
+          ) : (
+            <>
+              <stop offset="0" stopColor="#6b6b74" />
+              <stop offset="0.4" stopColor="#1d1d22" />
+              <stop offset="1" stopColor="#000" />
+            </>
+          )}
+        </linearGradient>
+        <linearGradient id={`${g}-s`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor={red ? "#ffd0d2" : "#d9d9e0"} />
+          <stop offset="0.5" stopColor={red ? "#a3000c" : "#55555c"} />
+          <stop offset="1" stopColor={red ? "#ff6b72" : "#a9a9b2"} />
+        </linearGradient>
+        <clipPath id={`${g}-c`}>
+          <path d={SUIT_PATH[suit]} />
+        </clipPath>
+      </defs>
+      <path d={SUIT_PATH[suit]} fill={`url(#${g}-f)`} stroke={`url(#${g}-s)`} strokeWidth="2.2" strokeLinejoin="round" />
+      <ellipse cx="36" cy="26" rx="30" ry="15" transform="rotate(-24 36 26)" fill="#fff" opacity="0.28" clipPath={`url(#${g}-c)`} />
+    </svg>
+  );
+}
+
+/**
+ * Accueil (maquette LeCerf) : FAP FAP au centre entouré des 4 enseignes (zing en haut, black à gauche,
+ * koubi en bas, tchaka à droite), le joueur et son solde, les boutons Jouer et Règle du jeu, puis le Korat.
+ * Palette noir, rouge, sombre et brillant.
+ */
+export function HomePage(props: { me: Me; onPage: (p: MainPage) => void; onRules: () => void }) {
   const { me } = props;
   return (
-    <main className="screen page-screen">
-      <div className="panel home-panel">
-        <h1 className="logo">
-          FapFap <span>♣♦♥♠</span>
-        </h1>
-        <button type="button" className="profile home-hello" onClick={() => props.onPage("profil")}>
-          <Avatar id={me.id} name={me.pseudo} avatar={me.avatar} className="avatar-mini" />
-          <span>
-            Bonjour <b>{me.pseudo}</b>
+    <main className="screen page-screen home-screen">
+      <div className="home">
+        <div className="home-emblem">
+          <SuitBadge suit="zing" label="Zing" />
+          <SuitBadge suit="black" label="Black" />
+          <h1 className="home-title">
+            FAP<span> </span>FAP
+          </h1>
+          <SuitBadge suit="tchaka" label="Tchaka" />
+          <SuitBadge suit="koubi" label="Koubi" />
+        </div>
+
+        <button type="button" className="home-player" onClick={() => props.onPage("profil")} aria-label={`${me.pseudo}, solde ${fmt(me.balance)} crédits : voir le profil`}>
+          <span className="home-name">
+            <Avatar id={me.id} name={me.pseudo} avatar={me.avatar} className="avatar-mini" />
+            <b>{me.pseudo}</b>
+          </span>
+          <span className="home-balance">
+            <b>{fmt(me.balance)}</b> <small>crédits</small>
           </span>
         </button>
-        <p className="balance">
-          {fmt(me.balance)} <small>crédits virtuels</small>
-        </p>
-        {!me.has_login && <SetPassword onSave={props.onSetPassword} />}
-        <button type="button" className="btn primary home-play" onClick={() => props.onPage("salon")}>
-          Jouer : aller au salon
-        </button>
-        <button type="button" className="btn home-tx" onClick={props.onTransactions}>
-          Dépôt et retrait
-        </button>
-        {me.balance < STARTING_CREDITS && (
-          <button type="button" className="btn" onClick={props.onReload} disabled={props.busy}>
-            Recharger à {fmt(STARTING_CREDITS)} (prototype)
+
+        <div className="home-actions">
+          <button type="button" className="home-btn home-btn-play" onClick={() => props.onPage("salon")}>
+            Jouer
           </button>
-        )}
-        {me.is_admin && (
-          <button type="button" className="btn home-admin" onClick={props.onAdmin}>
-            Administration
+          <button type="button" className="home-btn home-btn-rules" onClick={props.onRules}>
+            Règle du jeu
           </button>
-        )}
-        <button type="button" className="btn ghost" onClick={props.onRules}>
-          Règles du jeu
-        </button>
+        </div>
+
+        <section className="home-korat" aria-labelledby="korat-title">
+          <span className="home-korat-3" aria-hidden="true">
+            3
+          </span>
+          <h2 id="korat-title">Korat</h2>
+          <p>
+            Le Korat, c'est <b>gagner le dernier pli (le 5e) avec un 3</b>. La victoire vaut double : chaque adversaire paie <b>2 × la mise</b> au lieu
+            d'une.
+          </p>
+          <p>Dès la distribution, un carré de 7 ou des cartes qui totalisent 16 comptent aussi comme un Korat.</p>
+          <p className="home-korat-note">C'est pour ça qu'une mise est gardée de côté dans la caisse Korat pendant chaque manche.</p>
+        </section>
       </div>
-      <NavBar page="home" onPage={props.onPage} />
-      {props.rules}
+      <NavBar page="home" onPage={props.onPage} isAdmin={me.is_admin} />
     </main>
   );
 }
@@ -372,7 +424,7 @@ export function SalonPage(props: {
           </form>
         </section>
       </div>
-      <NavBar page="salon" onPage={props.onPage} />
+      <NavBar page="salon" onPage={props.onPage} isAdmin={props.me.is_admin} />
     </main>
   );
 }
@@ -384,6 +436,7 @@ export function ProfilePage(props: {
   onMe: (me: Me) => void;
   onPage: (p: MainPage) => void;
   onTransactions: () => void;
+  onReload: () => void;
   onAvatar: (choice: AvatarChoice) => Promise<void>;
   onSetPassword: (password: string) => Promise<void>;
   onChangePassword: (current: string, password: string) => Promise<void>;
@@ -469,6 +522,11 @@ export function ProfilePage(props: {
           <button type="button" className="btn" onClick={props.onTransactions}>
             Dépôt et retrait
           </button>
+          {me.balance < STARTING_CREDITS && (
+            <button type="button" className="btn" onClick={props.onReload}>
+              Recharger à {fmt(STARTING_CREDITS)} (prototype)
+            </button>
+          )}
           {!me.has_login && <SetPassword onSave={props.onSetPassword} />}
           {me.has_login &&
             !me.auth_provider &&
@@ -516,7 +574,7 @@ export function ProfilePage(props: {
           )}
         </section>
       </div>
-      <NavBar page="profil" onPage={props.onPage} />
+      <NavBar page="profil" onPage={props.onPage} isAdmin={me.is_admin} />
       {picker && <AvatarPicker me={me} onSave={props.onAvatar} onClose={() => setPicker(false)} />}
     </main>
   );

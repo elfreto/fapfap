@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, type Me, type TableView, call, finishOAuth, loadToken, saveToken } from "./api.ts";
 import { Welcome } from "./Login.tsx";
-import { Rules } from "./Rules.tsx";
-import { HomePage, ProfilePage, SalonPage } from "./Pages.tsx";
+import { Rules, RulesPage } from "./Rules.tsx";
+import { HomePage, NavBar, ProfilePage, SalonPage } from "./Pages.tsx";
 import { Table } from "./Table.tsx";
 import { Transactions } from "./Transactions.tsx";
 import { Admin } from "./Admin.tsx";
 
-type Page = "home" | "salon" | "profil" | "transactions" | "admin";
+type Page = "home" | "salon" | "profil" | "transactions" | "admin" | "regles";
 
 function pageFromUrl(): Page {
-  for (const p of ["salon", "profil", "transactions", "admin"] as const) if (location.pathname.endsWith(`/${p}`)) return p;
+  for (const p of ["salon", "profil", "transactions", "admin", "regles"] as const) if (location.pathname.endsWith(`/${p}`)) return p;
   return "home";
 }
 
@@ -136,10 +136,13 @@ export function App() {
   }
 
   if (page === "admin" && me.is_admin) {
-    return <Admin token={token} onBack={() => openPage("home")} />;
+    return <Admin token={token} onBack={() => openPage("home")} nav={<NavBar page="admin" onPage={openPage} isAdmin />} />;
   }
 
-  const rules = showRules ? <Rules onClose={() => setShowRules(false)} /> : null;
+  if (page === "regles") {
+    return <RulesPage onBack={() => openPage("home")} nav={<NavBar page={null} onPage={openPage} isAdmin={me.is_admin} />} />;
+  }
+
   const sitDown = (v: TableView) => {
     setView(v);
     setMe(v.me);
@@ -173,6 +176,12 @@ export function App() {
         onMe={setMe}
         onPage={openPage}
         onTransactions={() => openPage("transactions")}
+        onReload={() =>
+          run(async () => {
+            const r = await call<{ me: Me }>("reload", { token });
+            setMe(r.me);
+          })
+        }
         onAvatar={async (choice) => {
           const r = await call<{ me: Me }>("avatar", { token, ...choice });
           setMe(r.me);
@@ -199,25 +208,7 @@ export function App() {
 
   return (
     <>
-      <HomePage
-        me={me}
-        busy={busy}
-        onPage={openPage}
-        onTransactions={() => openPage("transactions")}
-        onAdmin={() => openPage("admin")}
-        onSetPassword={async (password) => {
-          const r = await call<{ me: Me }>("set_password", { token, password });
-          setMe(r.me);
-        }}
-        onReload={() =>
-          run(async () => {
-            const r = await call<{ me: Me }>("reload", { token });
-            setMe(r.me);
-          })
-        }
-        onRules={() => setShowRules(true)}
-        rules={rules}
-      />
+      <HomePage me={me} onPage={openPage} onRules={() => openPage("regles")} />
       {error && <p className="error page-error">{error}</p>}
     </>
   );

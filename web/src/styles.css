@@ -556,3 +556,97 @@ button.card { cursor: pointer; }
 .profile-actions .btn { width: 100%; }
 .profile-actions .logout-confirm .btn { width: auto; }
 .tx-card form.salon-pw { display: flex; }
+
+/* Accueil (maquette LeCerf, 2026-12-03) : palette noir, rouge, sombre et brillant. */
+.home-screen {
+  background:
+    radial-gradient(ellipse 80% 45% at 50% 18%, #b0101c55, transparent 70%),
+    radial-gradient(circle at 0% 100%, #6d000844, transparent 45%),
+    radial-gradient(circle at 100% 70%, #3a000633, transparent 40%),
+    linear-gradient(180deg, #120507, #070203 55%, #000);
+  min-height: 100dvh;
+}
+.home { width: min(440px, 100%); display: grid; gap: 18px; padding-top: 2vh; }
+.home-emblem {
+  position: relative; display: grid; align-items: center; justify-items: center;
+  grid-template-columns: auto 1fr auto; grid-template-areas: ". zing ." "black title tchaka" ". koubi .";
+  gap: 4px 6px; padding: 10px 4px;
+}
+.home-emblem::before {
+  content: ""; position: absolute; left: 50%; top: 50%; height: 100%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, #ff1e2c1f, transparent 62%);
+  box-shadow: inset 0 0 0 1px #ff3b4655, inset 0 0 0 5px #00000088, inset 0 0 0 6px #ffffff14, 0 0 40px #e3101c26;
+}
+.home-suit { width: clamp(52px, 16vw, 78px); height: auto; aspect-ratio: 1; position: relative; }
+.home-suit.is-red { filter: drop-shadow(0 0 10px #ff1e2c88) drop-shadow(0 4px 6px #000c); }
+.home-suit.is-black { filter: drop-shadow(0 0 1px #ffffff99) drop-shadow(0 0 9px #ff1e2c44) drop-shadow(0 4px 6px #000); }
+.home-suit-zing { grid-area: zing; }
+.home-suit-black { grid-area: black; }
+.home-suit-tchaka { grid-area: tchaka; }
+.home-suit-koubi { grid-area: koubi; }
+.home-title {
+  grid-area: title; margin: 0; position: relative; white-space: nowrap; text-align: center;
+  font-family: "Arial Black", "Helvetica Neue", Impact, system-ui, sans-serif; font-weight: 900;
+  font-size: clamp(2.2rem, 11.5vw, 3.6rem); letter-spacing: 0.04em; line-height: 1;
+  background: linear-gradient(180deg, #ffffff 0%, #f1f1f4 30%, #8e8e96 52%, #e9e9ee 70%, #b5b5bc 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 2px 0 #6d0008) drop-shadow(0 0 18px #ff1e2c88);
+}
+.home-title span { letter-spacing: 0; }
+
+.home-player {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; cursor: pointer; text-align: left;
+  padding: 10px 14px; border-radius: 16px; color: #f4f1f1;
+  background: linear-gradient(180deg, #24191b, #0d0809); border: 1px solid #ffffff1a;
+  box-shadow: inset 0 1px 0 #ffffff1f, 0 8px 24px #000a;
+}
+.home-name { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 1.05rem; }
+.home-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-name .avatar-mini { width: 38px; height: 38px; border-width: 2px; border-color: #e3101c; font-size: 0.95rem; }
+.home-balance { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.home-balance b { font-size: 1.35rem; font-weight: 900; background: linear-gradient(#ffffff, #c9c9cf); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.home-balance small { color: #ff6b72; font-weight: 600; }
+
+.home-actions { display: grid; gap: 12px; }
+.home-btn {
+  position: relative; overflow: hidden; width: 100%; border-radius: 16px; padding: 16px; cursor: pointer;
+  font-weight: 900; font-size: 1.15rem; letter-spacing: 0.12em; text-transform: uppercase; color: #fff;
+  transition: filter 0.12s ease, transform 0.08s ease;
+}
+.home-btn::after { content: ""; position: absolute; inset: 0 0 50%; background: linear-gradient(#ffffff38, #ffffff08); border-radius: 16px 16px 40% 40% / 16px 16px 14px 14px; pointer-events: none; }
+.home-btn:hover { filter: brightness(1.12); }
+.home-btn:active { transform: translateY(1px); }
+.home-btn-play {
+  border: 1px solid #ff6b72; background: linear-gradient(180deg, #ff3b46, #d10f1b 45%, #8a0610);
+  box-shadow: inset 0 -3px 0 #0005, 0 0 22px #ff1e2c66, 0 8px 18px #000c; text-shadow: 0 1px 2px #0008;
+}
+.home-btn-rules {
+  border: 1px solid #e3101c; background: linear-gradient(180deg, #2c2c32, #111114 50%, #000);
+  box-shadow: inset 0 -3px 0 #0008, inset 0 0 0 1px #ffffff12, 0 8px 18px #000c;
+}
+
+.home-korat {
+  position: relative; overflow: hidden; isolation: isolate; padding: 18px 18px 16px; border-radius: 20px;
+  background: linear-gradient(160deg, #1c0d0f, #0a0505 60%, #000); border: 1px solid #e3101c55;
+  box-shadow: inset 0 1px 0 #ffffff14, 0 10px 30px #000c;
+}
+.home-korat-3 {
+  position: absolute; z-index: -1; right: 4px; top: 50%; translate: 0 -50%; pointer-events: none; user-select: none;
+  font-family: "Arial Black", Impact, system-ui, sans-serif; font-weight: 900; font-size: 17rem; line-height: 0.8;
+  background: linear-gradient(180deg, #ff1e2c66, #8a061033 70%, #ff1e2c1a); -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-text-stroke: 1.5px #ff3b4655;
+}
+.home-korat h2 {
+  margin: 0 0 6px; font-family: "Arial Black", Impact, system-ui, sans-serif; font-weight: 900; font-size: 2rem; letter-spacing: 0.14em; text-transform: uppercase;
+  color: #ff1e2c; text-shadow: 0 0 14px #ff1e2c99, 0 2px 0 #4a0005;
+}
+.home-korat p { margin: 0 0 8px; color: #e9e2e2; line-height: 1.45; max-width: 30em; }
+.home-korat p b { color: #fff; }
+.home-korat .home-korat-note { margin: 0; font-size: 0.85rem; color: #b8a8a9; }
+
+/* Page Règle du jeu et page Administration avec la barre de navigation */
+.rules-page h3 { color: var(--gold); margin: 0.6em 0 0.2em; }
+.rules-page ul, .rules-page ol { padding-left: 1.2em; margin: 0; }
+.adm-screen.with-nav { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+.home-screen .nav-bar { background: linear-gradient(#140809ee, #000); border-top-color: #e3101c55; }
+.home-screen .nav-bar button.on { color: #ff3b46; background: #ff1e2c1f; }
