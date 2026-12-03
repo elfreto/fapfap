@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { PAYMENT_METHODS, STATUS_LABELS, checkPaymentAccount, methodInfo } from "@fapfap/engine";
-import { type AdminTotals, type AdminTransaction, type PaymentAccount, call } from "./api.ts";
+import { type AdminPlayer, type AdminTotals, type AdminTransaction, type HistoryPageData, type PaymentAccount, call } from "./api.ts";
+import { Avatar } from "./Avatar.tsx";
+import { HistoryList, useHistory } from "./History.tsx";
 
 const fmt = (n: number) => n.toLocaleString("fr-FR");
 const dateFmt = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const when = (iso: string) => dateFmt.format(new Date(iso)).replace(",", "");
-type Tab = "attente" | "traitees" | "coordonnees";
+type Tab = "attente" | "traitees" | "coordonnees" | "joueurs" | "historique";
 /** Relecture automatique des demandes. */
 const REFRESH_MS = 20_000;
 
@@ -22,6 +24,8 @@ export function Admin({ token, onBack, nav }: { token: string; onBack: () => voi
   const [totals, setTotals] = useState<AdminTotals | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** Historique filtré sur un joueur (depuis l'onglet Joueurs ou un pseudo de l'historique). */
+  const [historyOf, setHistoryOf] = useState<{ id: string; pseudo: string } | null>(null);
 
   const load = useCallback(async () => {
     const r = await call<{ pending: AdminTransaction[]; done: AdminTransaction[]; accounts: PaymentAccount[]; totals?: AdminTotals }>("admin_list", { token });
@@ -90,6 +94,12 @@ export function Admin({ token, onBack, nav }: { token: string; onBack: () => voi
         <button type="button" role="tab" aria-selected={tab === "traitees"} className={tab === "traitees" ? "on" : ""} onClick={() => setTab("traitees")}>
           Traitées
         </button>
+        <button type="button" role="tab" aria-selected={tab === "joueurs"} className={tab === "joueurs" ? "on" : ""} onClick={() => setTab("joueurs")}>
+          Joueurs
+        </button>
+        <button type="button" role="tab" aria-selected={tab === "historique"} className={tab === "historique" ? "on" : ""} onClick={() => setTab("historique")}>
+          Historique
+        </button>
         <button type="button" role="tab" aria-selected={tab === "coordonnees"} className={tab === "coordonnees" ? "on" : ""} onClick={() => setTab("coordonnees")}>
           Coordonnées
         </button>
@@ -136,6 +146,23 @@ export function Admin({ token, onBack, nav }: { token: string; onBack: () => voi
           )}
         </section>
       )}
+
+      {tab === "joueurs" && (
+        <Players
+          token={token}
+          onHistory={(id, pseudo) => {
+            setHistoryOf({ id, pseudo });
+            setTab("historique");
+          }}
+          onBonus={(msg) => {
+            setError(null);
+            setNotice(msg);
+            void load().catch(() => undefined);
+          }}
+        />
+      )}
+
+      {tab === "historique" && <AllHistory token={token} of={historyOf} onPlayer={(id, pseudo) => setHistoryOf({ id, pseudo })} onClear={() => setHistoryOf(null)} />}
 
       {tab === "coordonnees" && (
         <Accounts
@@ -272,5 +299,171 @@ function Accounts({ accounts, onSave }: { accounts: PaymentAccount[]; onSave: (r
         Enregistrer
       </button>
     </form>
+  );
+}
+
+const seenFmt = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+/** Dernier passage, en clair : « il y a 5 min », « il y a 3 h », sinon la date. */
+function lastSeen(iso: string | null, now: number): string {
+  if (!iso) return "jamais vu";
+  const min = Math.floor((now - Date.parse(iso)) / 60_000);
+  if (min < 1) return "à l'instant";
+  if (min < 60) return `il y a ${min} min`;
+  if (min < 24 * 60) return `il y a ${Math.floor(min / 60)} h`;
+  return seenFmt.format(new Date(iso)).replace(",", "");
+}
+
+/** Onglet Joueurs : tous les utilisateurs, en ligne ou hors ligne, avec les bonus de 100 et 200 crédits. */
+function Players({ token, onHistory, onBonus }: { token: string; onHistory: (id: string, pseudo: string) => void; onBonus: (msg: string) => void }) {
+  const [players, setPlayers] = useState<AdminPlayer[] | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const [filter, setFilter] = useState<"tous" | "en_ligne">("tous");
+  const [search, setSearch] = useState("");
+  const [confirm, setConfirm] = useState<{ id: string; amount: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    const r = await call<{ players: AdminPlayer[]; serverTime: string }>("admin_players", { token });
+    setPlayers(r.players);
+    setNow(Date.parse(r.serverTime) || Date.now());
+  }, [token]);
+
+  useEffect(() => {
+    load().catch((e) => setError(errText(e)));
+    const id = setInterval(() => load().catch(() => undefined), REFRESH_MS);
+    return () => clearInterval(id);
+  }, [load]);
+
+  async function give(p: AdminPlayer, amount: number) {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await call<{ balance: number }>("admin_bonus", { token, player: p.id, amount });
+      setPlayers((list) => list?.map((x) => (x.id === p.id ? { ...x, balance: r.balance } : x)) ?? null);
+      onBonus(`Bonus de ${fmt(amount)} crédits donné à ${p.pseudo}. Nouveau solde : ${fmt(r.balance)}.`);
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setBusy(false);
+      setConfirm(null);
+    }
+  }
+
+  if (!players) return error ? <p className="error">{error}</p> : <p className="muted small">Chargement…</p>;
+  const online = players.filter((p) => p.online).length;
+  const q = search.trim().toLowerCase();
+  const shown = players.filter((p) => (filter === "tous" || p.online) && (!q || p.pseudo.toLowerCase().includes(q)));
+
+  return (
+    <section className="tx-card adm-players">
+      <div className="adm-players-head">
+        <h2>Joueurs</h2>
+        <span className="muted small">
+          <span className="dot on" /> {online} en ligne · {players.length - online} hors ligne
+        </span>
+      </div>
+      <div className="adm-players-tools">
+        <input type="search" placeholder="Rechercher un pseudo" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Rechercher un pseudo" />
+        <div className="adm-seg" role="group" aria-label="Filtre">
+          <button type="button" className={filter === "tous" ? "on" : ""} onClick={() => setFilter("tous")}>
+            Tous
+          </button>
+          <button type="button" className={filter === "en_ligne" ? "on" : ""} onClick={() => setFilter("en_ligne")}>
+            En ligne
+          </button>
+        </div>
+      </div>
+      {error && <p className="error">{error}</p>}
+      {shown.length === 0 ? (
+        <p className="muted small">Aucun joueur.</p>
+      ) : (
+        <ul className="adm-plist">
+          {shown.map((p) => {
+            const asking = confirm?.id === p.id ? confirm.amount : null;
+            return (
+              <li key={p.id}>
+                <div className="adm-pmain">
+                  <span className="adm-pav">
+                    <Avatar id={p.id} name={p.pseudo} avatar={p.avatar} className="avatar-mini" />
+                    <span className={`dot ${p.online ? "on" : "off"}`} aria-hidden="true" />
+                  </span>
+                  <div className="adm-pinfo">
+                    <b>
+                      {p.pseudo}
+                      {p.is_admin && <span className="adm-badge">admin</span>}
+                    </b>
+                    <span className={`adm-pstatus ${p.online ? "on" : ""}`}>
+                      {p.online ? "En ligne" : `Hors ligne · ${lastSeen(p.last_seen, now)}`}
+                      {p.table_id && ` · table ${p.table_id}`}
+                    </span>
+                  </div>
+                  <span className="tx-amt">{fmt(p.balance)}</span>
+                </div>
+                {asking ? (
+                  <div className="adm-pactions">
+                    <button type="button" className="adm-btn ok" disabled={busy} onClick={() => void give(p, asking)}>
+                      Confirmer +{asking} à {p.pseudo}
+                    </button>
+                    <button type="button" className="tx-back-btn" disabled={busy} onClick={() => setConfirm(null)}>
+                      Annuler
+                    </button>
+                  </div>
+                ) : (
+                  <div className="adm-pactions">
+                    <button type="button" className="adm-bonus" onClick={() => setConfirm({ id: p.id, amount: 100 })}>
+                      Bonus +100
+                    </button>
+                    <button type="button" className="adm-bonus" onClick={() => setConfirm({ id: p.id, amount: 200 })}>
+                      Bonus +200
+                    </button>
+                    <button type="button" className="tx-back-btn" onClick={() => onHistory(p.id, p.pseudo)}>
+                      Historique
+                    </button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** Onglet Historique : toutes les manches de tous les joueurs, ou celles d'un joueur. */
+function AllHistory({
+  token,
+  of,
+  onPlayer,
+  onClear,
+}: {
+  token: string;
+  of: { id: string; pseudo: string } | null;
+  onPlayer: (id: string, pseudo: string) => void;
+  onClear: () => void;
+}) {
+  const player = of?.id ?? null;
+  const load = useCallback((before: number | null) => call<HistoryPageData>("admin_history", { token, before, player }), [token, player]);
+  const h = useHistory(load);
+  return (
+    <>
+      <div className="adm-hist-head">
+        {of ? (
+          <>
+            <span>
+              Manches de <b>{of.pseudo}</b>
+            </span>
+            <button type="button" className="tx-back-btn" onClick={onClear}>
+              Tous les joueurs
+            </button>
+          </>
+        ) : (
+          <span className="muted small">Toutes les manches, les plus récentes d'abord. Touchez un pseudo pour ne voir que ses manches.</span>
+        )}
+      </div>
+      <HistoryList rounds={h.rounds} more={h.more} busy={h.busy} error={h.error} onMore={() => void h.loadMore()} onPlayer={onPlayer} meId={player ?? undefined} />
+    </>
   );
 }

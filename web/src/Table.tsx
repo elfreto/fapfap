@@ -387,6 +387,7 @@ export function Table({
             {active && trick && (
               <>
                 <div className="pot">
+                  <span className="pot-round">Manche n°{table.roundNo}</span>
                   <span className="pot-label">Pot</span>
                   <span className="pot-value">
                     {fmt(amounts.pot)}
@@ -684,6 +685,7 @@ function Outcome({
   const special = res.special ? SPECIAL_RULES.find((r) => r.kind === res.special!.special.kind) : null;
   return (
     <div className={`outcome ${won ? "win" : "lost"}`}>
+      <p className="outcome-round">Manche n°{view.table.roundNo}</p>
       <h2 className="outcome-title">{won ? "TU AS WIN LE GUIO" : "TU AS LOST LE GUIO"}</h2>
       {won && (
         <p className="outcome-gain">

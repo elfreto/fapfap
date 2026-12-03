@@ -4,6 +4,7 @@
   --ink: #f4f1e8;
   --muted: #b8a8a9;
   --gold: #ff2d3a;
+  --accent: #ff2d3a;
   --red: #e3262f;
   --black: #1b1b1b;
   --paper: #fffdf7;
@@ -648,7 +649,7 @@ button.card { cursor: pointer; }
 /* Page Règle du jeu et page Administration avec la barre de navigation */
 .rules-page h3 { color: var(--accent); margin: 0.6em 0 0.2em; }
 .rules-page ul, .rules-page ol { padding-left: 1.2em; margin: 0; }
-.adm-screen.with-nav { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+.adm-screen.with-nav, .hist-screen.with-nav { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 
 /* Palette commune (2026-12-03) : panneaux noirs brillants à filet rouge, comme l'accueil. */
 .panel, .tx-card, .modal-box, .result { background: linear-gradient(180deg, #24191b, #0d0809 60%, #050303); border-color: #e3101c55; box-shadow: inset 0 1px 0 #ffffff1f, 0 10px 30px #000c; }
@@ -659,3 +660,56 @@ button.card { cursor: pointer; }
 .nav-bar { background: linear-gradient(#140809ee, #000); border-top-color: #e3101c55; }
 .nav-bar button.on { color: #ff3b46; background: #ff1e2c1f; }
 .tx-balance { background: radial-gradient(circle at 85% 60%, #ff1e2c33, transparent 45%), linear-gradient(160deg, #2a0d10, #0a0506 65%); border-color: #e3101c66; }
+
+/* Numéro de manche (table et alerte de fin) */
+.pot-round { font-size: calc(1.9 * var(--u)); font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #fff; opacity: 0.85; }
+.outcome-round { margin: 0 0 -6px; font-size: 0.85rem; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.7; }
+
+/* Admin : onglets sur deux lignes si besoin */
+.adm-tabs { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+
+/* Admin : liste des joueurs */
+.adm-players-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.adm-players-tools { display: flex; gap: 8px; flex-wrap: wrap; }
+.adm-players-tools input { flex: 1 1 160px; min-width: 0; }
+.adm-seg { display: flex; border: 1px solid #ffffff2a; border-radius: 12px; overflow: hidden; }
+.adm-seg button { border: 0; background: #0004; color: var(--muted); padding: 8px 12px; font-weight: 700; cursor: pointer; }
+.adm-seg button.on { background: var(--red); color: #fff; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
+.dot.on { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
+.dot.off { background: #6b7280; }
+.adm-plist { list-style: none; margin: 0; padding: 0; display: grid; }
+.adm-plist > li { display: grid; gap: 8px; padding: 12px 0; border-bottom: 1px solid #ffffff14; }
+.adm-plist > li:last-child { border-bottom: 0; }
+.adm-pmain { display: flex; align-items: center; gap: 10px; }
+.adm-pav { position: relative; flex: none; }
+.adm-pav .dot { position: absolute; right: -2px; bottom: -2px; border: 2px solid #111; }
+.adm-pinfo { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.adm-pinfo b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-pstatus { font-size: 0.82rem; color: var(--muted); }
+.adm-pstatus.on { color: #4ade80; font-weight: 700; }
+.adm-badge { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: var(--red); color: #fff; font-size: 0.7rem; vertical-align: middle; text-transform: uppercase; }
+.adm-pactions { display: flex; gap: 8px; flex-wrap: wrap; }
+.adm-bonus { border: 1px solid var(--accent); background: #ff2d3a1a; color: #fff; border-radius: 12px; padding: 9px 10px; font-weight: 800; cursor: pointer; }
+.adm-pactions > * { flex: 1 1 0; min-width: 0; padding-left: 6px; padding-right: 6px; }
+.adm-hist-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+/* Historique des manches */
+.hist-summary { margin: 0; }
+.hist-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.hist-item { display: grid; gap: 6px; padding: 14px 16px; border-radius: 18px; background: #ffffff0d; border: 1px solid #ffffff1f; border-left: 4px solid #ffffff33; }
+.hist-item.won { border-left-color: #22c55e; }
+.hist-item.lost { border-left-color: var(--red); }
+.hist-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.hist-no { font-weight: 900; letter-spacing: 0.04em; }
+.hist-date, .hist-meta, .hist-fee { color: var(--muted); font-size: 0.82rem; }
+.hist-mine { font-weight: 800; }
+.hist-players { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.hist-players li { display: flex; align-items: center; gap: 6px; font-size: 0.92rem; }
+.hist-players li b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.hist-players li.winner > span:first-child, .hist-players li.winner .hist-link { font-weight: 800; }
+.hist-crown { color: #f2c14e; }
+.hist-link { border: 0; background: none; padding: 0; color: inherit; text-decoration: underline dotted; cursor: pointer; font: inherit; }
+.hist-more { justify-self: center; }
+.up { color: #4ade80; }
+.down { color: #f87171; }
