@@ -10,7 +10,8 @@ describe("comptes", () => {
     expect(checkPseudo("Jean Paul")).toMatch(/lettres/);
   });
   it("contrôle le mot de passe", () => {
-    expect(checkPassword("secret")).toBeNull();
+    expect(checkPassword("secret12")).toBeNull();
+    expect(checkPassword("secret")).toMatch(/au moins 8/);
     expect(checkPassword("12345")).toMatch(/au moins/);
   });
   it("propose un pseudo pour Google et Facebook", () => {
