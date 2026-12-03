@@ -234,6 +234,18 @@ export interface HistoryRound {
   special: string | null;
   commission: number;
   created_at: string;
+  /** Version du déroulé enregistré ; absent pour les manches qu'on ne peut pas revoir. */
+  replay_v?: number | null;
+}
+
+/** Déroulé d'une manche terminée, pour « Revoir la manche ». */
+export interface RoundReplay {
+  v: number;
+  /** Mains distribuées, par joueur. */
+  dealt: Record<string, Card[]>;
+  tricks: Trick[];
+  abandoned: string[];
+  lateAbandoned: string[];
 }
 
 export interface HistoryPageData {

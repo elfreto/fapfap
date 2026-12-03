@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { type HistoryPageData, type HistoryRound, type Me, call } from "./api.ts";
+import { Replay } from "./Replay.tsx";
 
 const fmt = (n: number) => n.toLocaleString("fr-FR");
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${fmt(Math.abs(n))}`;
@@ -59,6 +60,7 @@ export function useHistory(load: (before: number | null) => Promise<HistoryPageD
 
 /** Liste des manches. `meId` met en avant le résultat du joueur ; `onPlayer` rend les pseudos cliquables (admin). */
 export function HistoryList({
+  token,
   rounds,
   more,
   busy,
@@ -68,6 +70,7 @@ export function HistoryList({
   onPlayer,
   empty = "Aucune manche jouée pour le moment.",
 }: {
+  token: string;
   rounds: HistoryRound[] | null;
   more: boolean;
   busy: boolean;
@@ -77,6 +80,7 @@ export function HistoryList({
   onPlayer?: (id: string, pseudo: string) => void;
   empty?: string;
 }) {
+  const [replaying, setReplaying] = useState<HistoryRound | null>(null);
   if (error && !rounds) return <p className="error">{error}</p>;
   if (!rounds) return <p className="muted small">Chargement…</p>;
   if (rounds.length === 0) {
@@ -124,10 +128,16 @@ export function HistoryList({
                 ))}
               </ul>
               {r.commission > 0 && <div className="hist-fee">Commission du croupier : {fmt(r.commission)}</div>}
+              {r.replay_v ? (
+                <button type="button" className="hist-replay" onClick={() => setReplaying(r)}>
+                  ▶ Revoir la manche
+                </button>
+              ) : null}
             </li>
           );
         })}
       </ul>
+      {replaying && <Replay token={token} round={replaying} onClose={() => setReplaying(null)} />}
       {error && <p className="error">{error}</p>}
       {more && (
         <button type="button" className="tx-back-btn hist-more" disabled={busy} onClick={onMore}>
@@ -163,7 +173,7 @@ export function HistoryPage({ token, me, onBack, nav }: { token: string; me: Me;
           <b className={net > 0 ? "up" : net < 0 ? "down" : ""}>{signed(net)}</b>
         </p>
       )}
-      <HistoryList rounds={h.rounds} more={h.more} busy={h.busy} error={h.error} onMore={() => void h.loadMore()} meId={me.id} />
+      <HistoryList token={token} rounds={h.rounds} more={h.more} busy={h.busy} error={h.error} onMore={() => void h.loadMore()} meId={me.id} />
       {nav}
     </main>
   );
