@@ -47,6 +47,7 @@ export function Table({
   const [now, setNow] = useState(Date.now());
   const [copied, setCopied] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [reloading, setReloading] = useState(false);
   const [picker, setPicker] = useState(false);
   const [mute, setMute] = useState(isMuted);
   const clockOffset = useRef(0);
@@ -578,6 +579,37 @@ export function Table({
             >
               Règles du jeu
             </button>
+            {seated && !myBalanceOk && (
+              <div className="menu-low">
+                <p>
+                  <b>Solde insuffisant</b> : il faut au moins {fmt(requiredBalance(table.stake))} crédits (2 × la mise) pour jouer à cette table.
+                </p>
+                {(table.balances[me.id] ?? me.balance) < STARTING_CREDITS && STARTING_CREDITS >= requiredBalance(table.stake) ? (
+                  <button
+                    type="button"
+                    className="btn primary"
+                    disabled={reloading}
+                    onClick={async () => {
+                      setReloading(true);
+                      setError(null);
+                      try {
+                        await call("reload", { token });
+                        await refresh();
+                        setMenu(false);
+                      } catch (e) {
+                        setError(e instanceof Error ? e.message : String(e));
+                      } finally {
+                        setReloading(false);
+                      }
+                    }}
+                  >
+                    {reloading ? "Recharge…" : `Recharger le compte (${fmt(STARTING_CREDITS)})`}
+                  </button>
+                ) : (
+                  <p className="small">Pour recharger, quitte la table et fais un dépôt : Profil › Dépôt et retrait.</p>
+                )}
+              </div>
+            )}
             <button
               type="button"
               className="btn danger"

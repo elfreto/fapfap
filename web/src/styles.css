@@ -747,3 +747,8 @@ button.card { cursor: pointer; }
 .rp-controls button:disabled { opacity: 0.35; cursor: default; }
 .rp-controls .rp-play-btn { min-width: 96px; background: var(--accent); border-color: var(--accent); }
 .rp-progress { margin: 0; text-align: center; }
+
+/* Options de la table : solde insuffisant et recharge */
+.menu-low { display: grid; gap: 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--accent); background: #ff2d3a14; }
+.menu-low p { margin: 0; font-size: 0.9rem; }
+.menu-low b { color: var(--accent); }
