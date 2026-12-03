@@ -176,7 +176,7 @@ function Accueil({
           {hidden ? "••••" : fmt(me.balance)}
           <span className="coin" />
         </div>
-        <div className="tx-reserved">{reserved > 0 ? `${fmt(reserved)} réservés` : "crédits virtuels"}</div>
+        <div className="tx-reserved">{reserved > 0 ? `${fmt(reserved)} réservés` : "crédits"}</div>
         <div className="tx-chips" aria-hidden="true">
           <span />
           <span />
@@ -233,7 +233,6 @@ function Accueil({
           </ul>
         )}
       </section>
-      <p className="muted small tx-proto">Prototype : crédits virtuels, sans valeur.</p>
     </>
   );
 }
