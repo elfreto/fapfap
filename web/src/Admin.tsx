@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import { PAYMENT_METHODS, STATUS_LABELS, checkPaymentAccount, methodInfo } from "@fapfap/engine";
-import { type AdminPlayer, type AdminTotals, type AdminTransaction, type HistoryPageData, type PaymentAccount, call } from "./api.ts";
+import { PAYMENT_METHODS, REFUSE_REASONS, REFUSE_REASON_MAX, STATUS_LABELS, checkPaymentAccount, checkRefuseReason, methodInfo } from "@fapfap/engine";
+import { type AdminPlayer, type AdminTable, type AdminTotals, type AdminTransaction, type HistoryPageData, type Me, type PaymentAccount, call } from "./api.ts";
 import { Avatar } from "./Avatar.tsx";
 import { HistoryList, useHistory } from "./History.tsx";
 
 const fmt = (n: number) => n.toLocaleString("fr-FR");
 const dateFmt = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const when = (iso: string) => dateFmt.format(new Date(iso)).replace(",", "");
-type Tab = "attente" | "traitees" | "coordonnees" | "joueurs" | "historique";
+type Tab = "attente" | "traitees" | "coordonnees" | "joueurs" | "tables" | "historique";
 /** Relecture automatique des demandes. */
 const REFRESH_MS = 20_000;
 
@@ -15,8 +15,15 @@ function errText(e: unknown) {
   return e instanceof Error ? e.message : String(e);
 }
 
-/** Page admin : valider ou refuser les dépôts et retraits, saisir les coordonnées de dépôt. */
-export function Admin({ token, onBack, nav }: { token: string; onBack: () => void; nav?: React.ReactNode }) {
+/** Pseudo d'une demande, même si le compte a été supprimé depuis. */
+const txWho = (t: AdminTransaction) => t.player?.pseudo ?? (t.player_pseudo ? `${t.player_pseudo} (compte supprimé)` : "?");
+
+/**
+ * Page admin : valider ou refuser les dépôts et retraits, gérer joueurs et tables.
+ * Les coordonnées de dépôt et la nomination des admins sont réservées à l'administrateur principal.
+ */
+export function Admin({ token, me, onBack, nav }: { token: string; me: Me; onBack: () => void; nav?: React.ReactNode }) {
+  const isBoss = !!me.is_super_admin;
   const [tab, setTab] = useState<Tab>("attente");
   const [pending, setPending] = useState<AdminTransaction[] | null>(null);
   const [done, setDone] = useState<AdminTransaction[]>([]);
@@ -41,13 +48,13 @@ export function Admin({ token, onBack, nav }: { token: string; onBack: () => voi
     return () => clearInterval(id);
   }, [load]);
 
-  async function decide(t: AdminTransaction, status: "validee" | "refusee") {
+  async function decide(t: AdminTransaction, status: "validee" | "refusee", reason?: string) {
     setError(null);
     setNotice(null);
     try {
-      await call("admin_close", { token, id: t.id, status });
+      await call("admin_close", { token, id: t.id, status, reason });
       const verb = status === "validee" ? "validé" : "refusé";
-      const who = t.player?.pseudo ?? "?";
+      const who = txWho(t);
       setNotice(`${t.kind === "depot" ? "Dépôt" : "Retrait"} de ${fmt(t.amount)} pour ${who} ${verb}.`);
     } catch (e) {
       setError(errText(e));
@@ -97,12 +104,17 @@ export function Admin({ token, onBack, nav }: { token: string; onBack: () => voi
         <button type="button" role="tab" aria-selected={tab === "joueurs"} className={tab === "joueurs" ? "on" : ""} onClick={() => setTab("joueurs")}>
           Joueurs
         </button>
+        <button type="button" role="tab" aria-selected={tab === "tables"} className={tab === "tables" ? "on" : ""} onClick={() => setTab("tables")}>
+          Tables
+        </button>
         <button type="button" role="tab" aria-selected={tab === "historique"} className={tab === "historique" ? "on" : ""} onClick={() => setTab("historique")}>
           Historique
         </button>
-        <button type="button" role="tab" aria-selected={tab === "coordonnees"} className={tab === "coordonnees" ? "on" : ""} onClick={() => setTab("coordonnees")}>
-          Coordonnées
-        </button>
+        {isBoss && (
+          <button type="button" role="tab" aria-selected={tab === "coordonnees"} className={tab === "coordonnees" ? "on" : ""} onClick={() => setTab("coordonnees")}>
+            Coordonnées
+          </button>
+        )}
       </nav>
 
       {notice && <p className="tx-done">{notice}</p>}
@@ -116,7 +128,7 @@ export function Admin({ token, onBack, nav }: { token: string; onBack: () => voi
             <p className="muted">Aucune demande en attente.</p>
           </section>
         ) : (
-          pending.map((t) => <PendingCard key={t.id} t={t} onDecide={(s) => decide(t, s)} />)
+          pending.map((t) => <PendingCard key={t.id} t={t} onDecide={(s, reason) => decide(t, s, reason)} />)
         ))}
 
       {tab === "traitees" && (
@@ -130,13 +142,14 @@ export function Admin({ token, onBack, nav }: { token: string; onBack: () => voi
                 <li key={t.id}>
                   <div className="tx-main">
                     <b>
-                      {t.player?.pseudo ?? "?"} · {t.kind === "depot" ? "Dépôt" : "Retrait"} · {methodInfo(t.method)?.label}
+                      {txWho(t)} · {t.kind === "depot" ? "Dépôt" : "Retrait"} · {methodInfo(t.method)?.label}
                     </b>
                     <span className="tx-date">
                       Demandé {when(t.created_at)}
                       {t.processed_at && ` · traité ${when(t.processed_at)}`}
                     </span>
                     {(t.reference || t.account) && <span className="tx-ref">{t.reference ?? t.account}</span>}
+                    {t.status === "refusee" && t.refuse_reason && <span className="tx-reason">Raison : {t.refuse_reason}</span>}
                   </div>
                   <span className="tx-amt">{fmt(t.amount)}</span>
                   <span className={`tx-status ${t.status}`}>{STATUS_LABELS[t.status]}</span>
@@ -150,6 +163,8 @@ export function Admin({ token, onBack, nav }: { token: string; onBack: () => voi
       {tab === "joueurs" && (
         <Players
           token={token}
+          isBoss={isBoss}
+          meId={me.id}
           onHistory={(id, pseudo) => {
             setHistoryOf({ id, pseudo });
             setTab("historique");
@@ -162,9 +177,19 @@ export function Admin({ token, onBack, nav }: { token: string; onBack: () => voi
         />
       )}
 
+      {tab === "tables" && (
+        <Tables
+          token={token}
+          onClosed={(msg) => {
+            setError(null);
+            setNotice(msg);
+          }}
+        />
+      )}
+
       {tab === "historique" && <AllHistory token={token} of={historyOf} onPlayer={(id, pseudo) => setHistoryOf({ id, pseudo })} onClear={() => setHistoryOf(null)} />}
 
-      {tab === "coordonnees" && (
+      {tab === "coordonnees" && isBoss && (
         <Accounts
           key={accounts.map((a) => `${a.method}:${a.account}:${a.ussd}:${a.note}`).join("|")}
           accounts={accounts}
@@ -182,15 +207,19 @@ export function Admin({ token, onBack, nav }: { token: string; onBack: () => voi
   );
 }
 
-function PendingCard({ t, onDecide }: { t: AdminTransaction; onDecide: (s: "validee" | "refusee") => Promise<void> }) {
+function PendingCard({ t, onDecide }: { t: AdminTransaction; onDecide: (s: "validee" | "refusee", reason?: string) => Promise<void> }) {
   const [confirm, setConfirm] = useState<"validee" | "refusee" | null>(null);
+  const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const depot = t.kind === "depot";
+  const reasonProblem = confirm === "refusee" ? checkRefuseReason(reason) : null;
   async function go(s: "validee" | "refusee") {
+    if (s === "refusee" && reasonProblem) return;
     setBusy(true);
-    await onDecide(s);
+    await onDecide(s, s === "refusee" ? reason : undefined);
     setBusy(false);
     setConfirm(null);
+    setReason("");
   }
   return (
     <section className={`tx-card adm-card ${t.kind}`}>
@@ -202,7 +231,7 @@ function PendingCard({ t, onDecide }: { t: AdminTransaction; onDecide: (s: "vali
       <dl className="adm-info">
         <dt>Joueur</dt>
         <dd>
-          <b>{t.player?.pseudo ?? "?"}</b> <span className="muted">(solde {fmt(t.player?.balance ?? 0)})</span>
+          <b>{txWho(t)}</b> {t.player && <span className="muted">(solde {fmt(t.player.balance)})</span>}
         </dd>
         <dt>Moyen</dt>
         <dd>{methodInfo(t.method)?.label}</dd>
@@ -214,12 +243,45 @@ function PendingCard({ t, onDecide }: { t: AdminTransaction; onDecide: (s: "vali
           ? "Vérifie que le transfert est bien arrivé avec cette référence avant de valider : le joueur sera crédité."
           : "Envoie d'abord l'argent au joueur, puis valide. Refuser lui rend le montant réservé."}
       </p>
+      {confirm === "refusee" && (
+        <div className="adm-reason">
+          <label htmlFor={`reason-${t.id}`}>Raison du refus (le joueur la verra)</label>
+          <div className="adm-reason-chips">
+            {REFUSE_REASONS.map((r) => (
+              <button type="button" key={r} className={reason === r ? "on" : ""} onClick={() => setReason(r)}>
+                {r}
+              </button>
+            ))}
+          </div>
+          <textarea
+            id={`reason-${t.id}`}
+            rows={2}
+            maxLength={REFUSE_REASON_MAX}
+            placeholder="Ou écris ta propre raison"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </div>
+      )}
       {confirm ? (
         <div className="adm-actions">
-          <button type="button" className={`adm-btn ${confirm === "validee" ? "ok" : "ko"}`} disabled={busy} onClick={() => void go(confirm)}>
+          <button
+            type="button"
+            className={`adm-btn ${confirm === "validee" ? "ok" : "ko"}`}
+            disabled={busy || (confirm === "refusee" && !!reasonProblem)}
+            onClick={() => void go(confirm)}
+          >
             {confirm === "validee" ? (depot ? "Confirmer : créditer le joueur" : "Confirmer : argent envoyé") : "Confirmer le refus"}
           </button>
-          <button type="button" className="tx-back-btn" disabled={busy} onClick={() => setConfirm(null)}>
+          <button
+            type="button"
+            className="tx-back-btn"
+            disabled={busy}
+            onClick={() => {
+              setConfirm(null);
+              setReason("");
+            }}
+          >
             Annuler
           </button>
         </div>
@@ -314,13 +376,30 @@ function lastSeen(iso: string | null, now: number): string {
   return seenFmt.format(new Date(iso)).replace(",", "");
 }
 
-/** Onglet Joueurs : tous les utilisateurs, en ligne ou hors ligne, avec les bonus de 100 et 200 crédits. */
-function Players({ token, onHistory, onBonus }: { token: string; onHistory: (id: string, pseudo: string) => void; onBonus: (msg: string) => void }) {
+type PlayerAction = { kind: "bonus"; amount: number } | { kind: "delete" } | { kind: "admin"; on: boolean };
+
+/**
+ * Onglet Joueurs : tous les utilisateurs, en ligne ou hors ligne, avec les bonus de 100 et 200 crédits,
+ * la suppression d'un compte (jamais un admin) et, pour l'administrateur principal, la nomination des admins.
+ */
+function Players({
+  token,
+  isBoss,
+  meId,
+  onHistory,
+  onBonus,
+}: {
+  token: string;
+  isBoss: boolean;
+  meId: string;
+  onHistory: (id: string, pseudo: string) => void;
+  onBonus: (msg: string) => void;
+}) {
   const [players, setPlayers] = useState<AdminPlayer[] | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const [filter, setFilter] = useState<"tous" | "en_ligne">("tous");
+  const [filter, setFilter] = useState<"tous" | "en_ligne" | "admins">("tous");
   const [search, setSearch] = useState("");
-  const [confirm, setConfirm] = useState<{ id: string; amount: number } | null>(null);
+  const [confirm, setConfirm] = useState<{ id: string; action: PlayerAction } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -336,13 +415,23 @@ function Players({ token, onHistory, onBonus }: { token: string; onHistory: (id:
     return () => clearInterval(id);
   }, [load]);
 
-  async function give(p: AdminPlayer, amount: number) {
+  async function run(p: AdminPlayer, action: PlayerAction) {
     setBusy(true);
     setError(null);
     try {
-      const r = await call<{ balance: number }>("admin_bonus", { token, player: p.id, amount });
-      setPlayers((list) => list?.map((x) => (x.id === p.id ? { ...x, balance: r.balance } : x)) ?? null);
-      onBonus(`Bonus de ${fmt(amount)} crédits donné à ${p.pseudo}. Nouveau solde : ${fmt(r.balance)}.`);
+      if (action.kind === "bonus") {
+        const r = await call<{ balance: number }>("admin_bonus", { token, player: p.id, amount: action.amount });
+        setPlayers((list) => list?.map((x) => (x.id === p.id ? { ...x, balance: r.balance } : x)) ?? null);
+        onBonus(`Bonus de ${fmt(action.amount)} crédits donné à ${p.pseudo}. Nouveau solde : ${fmt(r.balance)}.`);
+      } else if (action.kind === "delete") {
+        const r = await call<{ pseudo: string; balance: number }>("admin_delete_player", { token, player: p.id });
+        setPlayers((list) => list?.filter((x) => x.id !== p.id) ?? null);
+        onBonus(`Compte de ${r.pseudo} supprimé${r.balance > 0 ? ` (${fmt(r.balance)} crédits perdus)` : ""}.`);
+      } else {
+        await call("admin_set_admin", { token, player: p.id, admin: action.on });
+        setPlayers((list) => list?.map((x) => (x.id === p.id ? { ...x, is_admin: action.on } : x)) ?? null);
+        onBonus(action.on ? `${p.pseudo} est maintenant administrateur (sans accès aux coordonnées).` : `${p.pseudo} n'est plus administrateur.`);
+      }
     } catch (e) {
       setError(errText(e));
     } finally {
@@ -354,7 +443,9 @@ function Players({ token, onHistory, onBonus }: { token: string; onHistory: (id:
   if (!players) return error ? <p className="error">{error}</p> : <p className="muted small">Chargement…</p>;
   const online = players.filter((p) => p.online).length;
   const q = search.trim().toLowerCase();
-  const shown = players.filter((p) => (filter === "tous" || p.online) && (!q || p.pseudo.toLowerCase().includes(q)));
+  const shown = players.filter(
+    (p) => (filter === "tous" || (filter === "en_ligne" ? p.online : p.is_admin)) && (!q || p.pseudo.toLowerCase().includes(q)),
+  );
 
   return (
     <section className="tx-card adm-players">
@@ -373,6 +464,9 @@ function Players({ token, onHistory, onBonus }: { token: string; onHistory: (id:
           <button type="button" className={filter === "en_ligne" ? "on" : ""} onClick={() => setFilter("en_ligne")}>
             En ligne
           </button>
+          <button type="button" className={filter === "admins" ? "on" : ""} onClick={() => setFilter("admins")}>
+            Admins
+          </button>
         </div>
       </div>
       {error && <p className="error">{error}</p>}
@@ -381,7 +475,9 @@ function Players({ token, onHistory, onBonus }: { token: string; onHistory: (id:
       ) : (
         <ul className="adm-plist">
           {shown.map((p) => {
-            const asking = confirm?.id === p.id ? confirm.amount : null;
+            const asking = confirm?.id === p.id ? confirm.action : null;
+            const canDelete = !p.is_admin && p.id !== meId;
+            const canToggleAdmin = isBoss && !p.is_super_admin && p.id !== meId;
             return (
               <li key={p.id}>
                 <div className="adm-pmain">
@@ -392,7 +488,7 @@ function Players({ token, onHistory, onBonus }: { token: string; onHistory: (id:
                   <div className="adm-pinfo">
                     <b>
                       {p.pseudo}
-                      {p.is_admin && <span className="adm-badge">admin</span>}
+                      {p.is_super_admin ? <span className="adm-badge">admin principal</span> : p.is_admin && <span className="adm-badge">admin</span>}
                     </b>
                     <span className={`adm-pstatus ${p.online ? "on" : ""}`}>
                       {p.online ? "En ligne" : `Hors ligne · ${lastSeen(p.last_seen, now)}`}
@@ -402,30 +498,173 @@ function Players({ token, onHistory, onBonus }: { token: string; onHistory: (id:
                   <span className="tx-amt">{fmt(p.balance)}</span>
                 </div>
                 {asking ? (
-                  <div className="adm-pactions">
-                    <button type="button" className="adm-btn ok" disabled={busy} onClick={() => void give(p, asking)}>
-                      Confirmer +{asking} à {p.pseudo}
-                    </button>
-                    <button type="button" className="tx-back-btn" disabled={busy} onClick={() => setConfirm(null)}>
-                      Annuler
-                    </button>
+                  <div className="adm-pconfirm">
+                    {asking.kind === "delete" && (
+                      <p className="small">
+                        Supprimer définitivement le compte de <b>{p.pseudo}</b> ?
+                        {p.balance > 0 && (
+                          <>
+                            {" "}
+                            Son solde de <b>{fmt(p.balance)} crédits</b> sera perdu.
+                          </>
+                        )}{" "}
+                        Ses manches restent dans l'historique.
+                      </p>
+                    )}
+                    {asking.kind === "admin" && (
+                      <p className="small">
+                        {asking.on ? (
+                          <>
+                            Nommer <b>{p.pseudo}</b> administrateur ? Il pourra valider ou refuser les transactions, donner des bonus, supprimer des joueurs et fermer des
+                            tables, mais ne verra pas les coordonnées de dépôt.
+                          </>
+                        ) : (
+                          <>
+                            Retirer le rôle d'administrateur à <b>{p.pseudo}</b> ?
+                          </>
+                        )}
+                      </p>
+                    )}
+                    <div className="adm-pactions">
+                      <button
+                        type="button"
+                        className={`adm-btn ${asking.kind === "delete" || (asking.kind === "admin" && !asking.on) ? "ko" : "ok"}`}
+                        disabled={busy}
+                        onClick={() => void run(p, asking)}
+                      >
+                        {asking.kind === "bonus"
+                          ? `Confirmer +${asking.amount} à ${p.pseudo}`
+                          : asking.kind === "delete"
+                            ? "Oui, supprimer le compte"
+                            : asking.on
+                              ? "Oui, nommer admin"
+                              : "Oui, retirer le rôle"}
+                      </button>
+                      <button type="button" className="tx-back-btn" disabled={busy} onClick={() => setConfirm(null)}>
+                        Annuler
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <div className="adm-pactions">
-                    <button type="button" className="adm-bonus" onClick={() => setConfirm({ id: p.id, amount: 100 })}>
+                    <button type="button" className="adm-bonus" onClick={() => setConfirm({ id: p.id, action: { kind: "bonus", amount: 100 } })}>
                       Bonus +100
                     </button>
-                    <button type="button" className="adm-bonus" onClick={() => setConfirm({ id: p.id, amount: 200 })}>
+                    <button type="button" className="adm-bonus" onClick={() => setConfirm({ id: p.id, action: { kind: "bonus", amount: 200 } })}>
                       Bonus +200
                     </button>
                     <button type="button" className="tx-back-btn" onClick={() => onHistory(p.id, p.pseudo)}>
                       Historique
                     </button>
+                    {canToggleAdmin && (
+                      <button type="button" className="tx-back-btn" onClick={() => setConfirm({ id: p.id, action: { kind: "admin", on: !p.is_admin } })}>
+                        {p.is_admin ? "Retirer admin" : "Nommer admin"}
+                      </button>
+                    )}
+                    {canDelete && (
+                      <button type="button" className="adm-danger" onClick={() => setConfirm({ id: p.id, action: { kind: "delete" } })}>
+                        Supprimer
+                      </button>
+                    )}
                   </div>
                 )}
               </li>
             );
           })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** Onglet Tables : tables ouvertes, avec leurs joueurs, et fermeture par l'administrateur. */
+function Tables({ token, onClosed }: { token: string; onClosed: (msg: string) => void }) {
+  const [tables, setTables] = useState<AdminTable[] | null>(null);
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    const r = await call<{ tables: AdminTable[] }>("admin_tables", { token });
+    setTables(r.tables);
+  }, [token]);
+
+  useEffect(() => {
+    load().catch((e) => setError(errText(e)));
+    const id = setInterval(() => load().catch(() => undefined), REFRESH_MS);
+    return () => clearInterval(id);
+  }, [load]);
+
+  async function close(t: AdminTable) {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await call<{ cancelled: boolean }>("admin_close_table", { token, code: t.id });
+      setTables((list) => list?.filter((x) => x.id !== t.id) ?? null);
+      onClosed(`Table ${t.id} fermée${r.cancelled ? " : la manche en cours a été annulée, personne n'a payé" : ""}.`);
+    } catch (e) {
+      setError(errText(e));
+      await load().catch(() => undefined);
+    } finally {
+      setBusy(false);
+      setConfirm(null);
+    }
+  }
+
+  if (!tables) return error ? <p className="error">{error}</p> : <p className="muted small">Chargement…</p>;
+  return (
+    <section className="tx-card adm-players">
+      <div className="adm-players-head">
+        <h2>Tables ouvertes</h2>
+        <span className="muted small">
+          {tables.length} table{tables.length > 1 ? "s" : ""} · {tables.filter((t) => t.roundLive).length} en jeu
+        </span>
+      </div>
+      {error && <p className="error">{error}</p>}
+      {tables.length === 0 ? (
+        <p className="muted small">Aucune table ouverte.</p>
+      ) : (
+        <ul className="adm-plist">
+          {tables.map((t) => (
+            <li key={t.id}>
+              <div className="adm-pmain">
+                <div className="adm-pinfo">
+                  <b>
+                    Table {t.id}
+                    {t.isPrivate && <span className="adm-badge">privée</span>}
+                  </b>
+                  <span className={`adm-pstatus ${t.roundLive ? "on" : ""}`}>
+                    {t.roundLive ? `Manche n°${t.roundNo} en cours` : "En attente"} · {t.players.length}/{t.capacity} joueurs
+                    {t.host && ` · créée par ${t.host}`}
+                  </span>
+                  <span className="adm-tplayers">{t.players.length ? t.players.map((p) => p.pseudo).join(", ") : "Personne n'est assis"}</span>
+                </div>
+                <span className="tx-amt">Mise {fmt(t.stake)}</span>
+              </div>
+              {confirm === t.id ? (
+                <div className="adm-pconfirm">
+                  <p className="small">
+                    Fermer la table <b>{t.id}</b> ? Tous les joueurs sont renvoyés à l'accueil.
+                    {t.roundLive && " La manche en cours est annulée : personne ne paie ni ne gagne."}
+                  </p>
+                  <div className="adm-pactions">
+                    <button type="button" className="adm-btn ko" disabled={busy} onClick={() => void close(t)}>
+                      Oui, fermer la table
+                    </button>
+                    <button type="button" className="tx-back-btn" disabled={busy} onClick={() => setConfirm(null)}>
+                      Annuler
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="adm-pactions">
+                  <button type="button" className="adm-danger" onClick={() => setConfirm(t.id)}>
+                    Fermer la table
+                  </button>
+                </div>
+              )}
+            </li>
+          ))}
         </ul>
       )}
     </section>

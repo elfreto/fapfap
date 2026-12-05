@@ -17,8 +17,8 @@ const CORS = {
 /** Marge accordée au-delà du délai de jeu pour la latence réseau. */
 const GRACE_MS = 2000;
 
-const PLAYER_COLS = "id, pseudo, balance, table_id, avatar, is_admin, has_login, auth_provider";
-const TX_COLS = "id, kind, method, amount, reference, account, status, created_at";
+const PLAYER_COLS = "id, pseudo, balance, table_id, avatar, is_admin, is_super_admin, has_login, auth_provider";
+const TX_COLS = "id, kind, method, amount, reference, account, status, refuse_reason, created_at";
 
 /** Limites par personne. Une partie normale fait moins de 30 appels par minute. */
 const CALLS_PER_MINUTE = 120;
@@ -56,6 +56,8 @@ interface Player {
   table_id: string | null;
   avatar: string | null;
   is_admin?: boolean;
+  /** Administrateur principal : nomme les admins et gère les coordonnées de dépôt. */
+  is_super_admin?: boolean;
   has_login?: boolean;
   auth_provider?: string | null;
 }
@@ -215,6 +217,13 @@ async function auth(token: unknown): Promise<Player> {
 async function requireAdmin(token: unknown): Promise<Player> {
   const p = await auth(token);
   if (!p.is_admin) throw new HttpError(403, "Page réservée à l'administrateur");
+  return p;
+}
+
+/** Réservé à l'administrateur principal (coordonnées de dépôt, nomination des admins). */
+async function requireSuperAdmin(token: unknown): Promise<Player> {
+  const p = await requireAdmin(token);
+  if (!p.is_super_admin) throw new HttpError(403, "Réservé à l'administrateur principal");
   return p;
 }
 
@@ -423,6 +432,38 @@ async function leaveCurrent(player: Player) {
   await commit(t, { state: tt.state, ...extra?.change, seats, status }, extra?.ledger ?? []);
 }
 
+/**
+ * Supprime un compte (par un admin : by = son id ; par le joueur lui-même : by = null).
+ * Jamais un administrateur. Le joueur doit avoir fini sa manche et n'avoir aucune demande en attente ;
+ * s'il est assis entre deux manches, il est d'abord levé de la table.
+ * L'historique des manches et les transactions sont gardés (pseudo figé).
+ */
+async function deleteAccount(target: Player, by: string | null): Promise<{ pseudo: string; balance: number }> {
+  const self = by === null;
+  if (target.is_admin) throw new HttpError(400, "Un administrateur ne peut pas être supprimé : retire-lui d'abord le rôle");
+  if (await engagedTable(target.id)) {
+    throw new HttpError(400, self ? "Termine d'abord ta manche en cours" : `${target.pseudo} joue une manche : réessaie à la fin de la manche`);
+  }
+  if (target.table_id) await leaveCurrent(target);
+  const { data, error } = await db.rpc("delete_player", { p_player: target.id, p_by: by });
+  if (error) {
+    const m = String(error.message);
+    if (m.includes("joueur_introuvable")) throw new HttpError(400, "Joueur introuvable");
+    if (m.includes("joueur_admin")) throw new HttpError(400, "Un administrateur ne peut pas être supprimé");
+    if (m.includes("joueur_a_table") || m.includes("manche_en_cours")) throw new HttpError(409, "conflict");
+    if (m.includes("demandes_en_attente")) {
+      throw new HttpError(400, self
+        ? "Tu as une demande de dépôt ou de retrait en attente : annule-la ou attends son traitement"
+        : `${target.pseudo} a une demande de dépôt ou de retrait en attente : traite-la d'abord`);
+    }
+    throw error;
+  }
+  const gone = data as { pseudo: string; balance: number; avatar: string | null; auth_user_id: string | null };
+  await removeOldPhoto(gone.avatar, null);
+  if (gone.auth_user_id) await db.auth.admin.deleteUser(gone.auth_user_id).catch(() => undefined);
+  return { pseudo: gone.pseudo, balance: gone.balance };
+}
+
 const PHOTO_PREFIX = `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/avatars/`;
 
 /** Valide le choix d'avatar et renvoie la valeur à enregistrer (photo envoyée dans le stockage). */
@@ -461,7 +502,7 @@ async function removeOldPhoto(old: string | null, current: string | null) {
 function viewOf(player: Player, { table: t, players }: Loaded) {
   const r = t.state.round;
   return {
-    me: { id: player.id, pseudo: player.pseudo, balance: players[player.id]?.balance ?? player.balance, avatar: players[player.id]?.avatar ?? player.avatar, is_admin: player.is_admin, has_login: player.has_login, auth_provider: player.auth_provider },
+    me: { id: player.id, pseudo: player.pseudo, balance: players[player.id]?.balance ?? player.balance, avatar: players[player.id]?.avatar ?? player.avatar, is_admin: player.is_admin, is_super_admin: player.is_super_admin, has_login: player.has_login, auth_provider: player.auth_provider },
     table: publicData(t, players),
     hand: r ? r.hands[player.id] ?? [] : [],
     legal: r ? E.legalCards(r, player.id) : [],
@@ -671,8 +712,8 @@ async function handle(body: Record<string, unknown>, caller: string) {
       return { me: { ...p, balance: data } };
     }
     case "admin_list": {
-      await requireAdmin(body.token);
-      const cols = `${TX_COLS}, processed_at, player:players!transactions_player_id_fkey(pseudo, balance)`;
+      const admin = await requireAdmin(body.token);
+      const cols = `${TX_COLS}, processed_at, player_pseudo, player:players!transactions_player_id_fkey(pseudo, balance)`;
       const [pending, done, accounts, caisses, nbPlayers] = await Promise.all([
         db.from("transactions").select(cols).eq("status", "en_attente").order("created_at", { ascending: true }).limit(200),
         db.from("transactions").select(cols).neq("status", "en_attente").order("processed_at", { ascending: false }).limit(50),
@@ -687,7 +728,8 @@ async function handle(body: Record<string, unknown>, caller: string) {
         players_balance: Number(caisses.data?.soldes_joueurs ?? 0),
         players: nbPlayers.count ?? 0,
       };
-      return { pending: pending.data, done: done.data, accounts: accounts.data, totals };
+      // Les coordonnées de dépôt ne sont montrées qu'à l'administrateur principal.
+      return { pending: pending.data, done: done.data, accounts: admin.is_super_admin ? accounts.data : [], totals };
     }
     case "history": {
       // Historique des manches du joueur, les plus récentes d'abord (page suivante : before = plus petit id reçu).
@@ -723,7 +765,7 @@ async function handle(body: Record<string, unknown>, caller: string) {
       await requireAdmin(body.token);
       const { data, error } = await db
         .from("players")
-        .select("id, pseudo, balance, table_id, avatar, is_admin, last_seen, created_at")
+        .select("id, pseudo, balance, table_id, avatar, is_admin, is_super_admin, last_seen, created_at")
         .order("last_seen", { ascending: false, nullsFirst: false })
         .limit(1000);
       if (error) throw error;
@@ -749,15 +791,21 @@ async function handle(body: Record<string, unknown>, caller: string) {
       const admin = await requireAdmin(body.token);
       const status = body.status === "validee" ? "validee" : body.status === "refusee" ? "refusee" : null;
       if (!status) throw new HttpError(400, "Décision invalide");
-      const { data, error } = await db.rpc("admin_close_transaction", { p_id: Number(body.id), p_status: status, p_admin: admin.id });
+      const reason = status === "refusee" ? E.cleanRefuseReason(String(body.reason ?? "")) : null;
+      if (reason !== null) {
+        const problem = E.checkRefuseReason(reason);
+        if (problem) throw new HttpError(400, problem);
+      }
+      const { data, error } = await db.rpc("admin_close_transaction", { p_id: Number(body.id), p_status: status, p_admin: admin.id, p_reason: reason });
       if (error) {
         if (String(error.message).includes("demande_introuvable")) throw new HttpError(400, "Cette demande a déjà été traitée");
+        if (String(error.message).includes("raison_obligatoire")) throw new HttpError(400, "Indique la raison du refus : le joueur la verra");
         throw error;
       }
       return { ok: true, balance: data };
     }
     case "admin_accounts": {
-      await requireAdmin(body.token);
+      await requireSuperAdmin(body.token);
       const list = Array.isArray(body.accounts) ? body.accounts : [];
       const rows = list.map((a: Record<string, unknown>) => ({
         method: String(a.method ?? ""),
@@ -773,6 +821,88 @@ async function handle(body: Record<string, unknown>, caller: string) {
       const { error } = await db.from("payment_accounts").upsert(rows, { onConflict: "method" });
       if (error) throw error;
       return { ok: true };
+    }
+    case "admin_set_admin": {
+      // Nommer ou retirer un administrateur secondaire (administrateur principal seulement).
+      const boss = await requireSuperAdmin(body.token);
+      const targetId = String(body.player ?? "");
+      const makeAdmin = body.admin === true;
+      if (targetId === boss.id) throw new HttpError(400, "Tu es l'administrateur principal");
+      const { data: target, error: readError } = await db.from("players").select("id, pseudo, is_super_admin").eq("id", targetId).maybeSingle();
+      if (readError && readError.code !== "22P02") throw readError;
+      if (!target) throw new HttpError(400, "Joueur introuvable");
+      if (target.is_super_admin) throw new HttpError(400, "L'administrateur principal ne peut pas être modifié");
+      const { error } = await db.from("players").update({ is_admin: makeAdmin }).eq("id", targetId).eq("is_super_admin", false);
+      if (error) throw error;
+      return { ok: true, pseudo: target.pseudo, is_admin: makeAdmin };
+    }
+    case "admin_delete_player": {
+      const admin = await requireAdmin(body.token);
+      const { data: target, error } = await db.from("players").select(PLAYER_COLS).eq("id", String(body.player ?? "")).maybeSingle();
+      if (error && error.code !== "22P02") throw error;
+      if (!target) throw new HttpError(400, "Joueur introuvable");
+      const gone = await deleteAccount(target as Player, admin.id);
+      return { ok: true, ...gone };
+    }
+    case "delete_account": {
+      // « Supprimer mon compte » (Profil). Mot de passe redemandé pour les comptes qui en ont un.
+      const p = await auth(body.token);
+      if (p.is_admin) {
+        throw new HttpError(400, p.is_super_admin
+          ? "Le compte de l'administrateur principal ne peut pas être supprimé"
+          : "Un administrateur ne peut pas supprimer son compte : demande d'abord à l'administrateur principal de te retirer ce rôle");
+      }
+      const { data: row, error } = await db.from("players").select("password_hash").eq("id", p.id).single();
+      if (error) throw error;
+      if (row.password_hash && !p.auth_provider) {
+        if (!(await allowLogin(caller, p.pseudo))) throw new HttpError(429, "Trop d'essais. Réessaie dans 15 minutes.");
+        const password = typeof body.password === "string" ? body.password : "";
+        if (!(await verifyPassword(password, row.password_hash))) throw new HttpError(400, "Mot de passe incorrect");
+      }
+      const gone = await deleteAccount(p, null);
+      return { ok: true, ...gone };
+    }
+    case "admin_tables": {
+      // Tables ouvertes (en attente ou en jeu), pour pouvoir les fermer.
+      await requireAdmin(body.token);
+      const { data, error } = await db
+        .from("game_tables")
+        .select("id, stake, capacity, seats, status, round_no, is_private, created_by, created_at, updated_at, state")
+        .neq("status", "closed")
+        .order("created_at", { ascending: false })
+        .limit(200);
+      if (error) throw error;
+      type Row = { id: string; stake: number; capacity: number; seats: string[]; status: string; round_no: number; is_private: boolean; created_by: string | null; created_at: string; updated_at: string; state: TableRow["state"] };
+      const rows = (data ?? []) as Row[];
+      const players = await loadPlayers([...new Set(rows.flatMap((r) => [...r.seats, ...(r.state.round?.players ?? []), ...(r.created_by ? [r.created_by] : [])]))]);
+      const tables = rows.map((r) => ({
+        id: r.id,
+        stake: r.stake,
+        capacity: r.capacity,
+        status: r.status,
+        roundNo: r.round_no,
+        roundLive: !!r.state.round && !r.state.round.result,
+        isPrivate: r.is_private,
+        host: r.created_by ? players[r.created_by]?.pseudo ?? null : null,
+        players: r.seats.map((id) => ({ id, pseudo: players[id]?.pseudo ?? "?", avatar: players[id]?.avatar ?? null })),
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
+      }));
+      return { tables };
+    }
+    case "admin_close_table": {
+      // Fermeture par un admin : tout le monde est levé. Une manche en cours est annulée :
+      // les crédits ne bougent qu'au règlement de fin de manche, donc personne ne paie.
+      await requireAdmin(body.token);
+      const t = await loadTable(body.code);
+      if (t.status === "closed") throw new HttpError(400, "Cette table est déjà fermée");
+      const cancelled = roundActive(t);
+      await commit(t, {
+        seats: [],
+        status: "closed",
+        state: { round: null, deadline: null, ready: E.emptyReady(), sitOut: [] },
+      });
+      return { ok: true, cancelled };
     }
     case "avatar": {
       const p = await auth(body.token);

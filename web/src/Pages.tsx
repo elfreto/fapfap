@@ -442,6 +442,8 @@ export function ProfilePage(props: {
   onSetPassword: (password: string) => Promise<void>;
   onChangePassword: (current: string, password: string) => Promise<void>;
   onLogout: () => void;
+  /** Suppression confirmée : le compte n'existe plus. */
+  onDeleted: () => void;
 }) {
   const { token, me, onMe } = props;
   const [profile, setProfile] = useState<ProfileData | null>(null);
@@ -473,7 +475,7 @@ export function ProfilePage(props: {
             <span className="profile-edit">✎</span>
           </button>
           <h2>{me.pseudo}</h2>
-          {me.is_admin && <span className="profile-badge">Administrateur</span>}
+          {me.is_admin && <span className="profile-badge">{me.is_super_admin ? "Administrateur principal" : "Administrateur"}</span>}
           <dl className="profile-facts">
             <div>
               <dt>Solde</dt>
@@ -576,10 +578,96 @@ export function ProfilePage(props: {
               Déconnexion
             </button>
           )}
+          <DeleteAccount token={token} me={me} onDeleted={props.onDeleted} />
         </section>
       </div>
       <NavBar page="profil" onPage={props.onPage} isAdmin={me.is_admin} />
       {picker && <AvatarPicker me={me} onSave={props.onAvatar} onClose={() => setPicker(false)} />}
     </main>
+  );
+}
+
+/** « Supprimer mon compte » : confirmation en tapant SUPPRIMER (et le mot de passe pour un compte pseudo + mot de passe). */
+function DeleteAccount({ token, me, onDeleted }: { token: string; me: Me; onDeleted: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [word, setWord] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const needsPassword = !!me.has_login && !me.auth_provider;
+
+  if (me.is_admin) {
+    return (
+      <p className="small muted">
+        {me.is_super_admin
+          ? "Le compte de l'administrateur principal ne peut pas être supprimé."
+          : "Administrateur : demande à l'administrateur principal de te retirer ce rôle avant de pouvoir supprimer ton compte."}
+      </p>
+    );
+  }
+  if (!open) {
+    return (
+      <button type="button" className="btn ghost delete-account" onClick={() => setOpen(true)}>
+        Supprimer mon compte
+      </button>
+    );
+  }
+  const ready = word.trim().toUpperCase() === "SUPPRIMER" && (!needsPassword || password.length > 0);
+  return (
+    <form
+      className="logout-confirm delete-confirm"
+      role="alertdialog"
+      aria-labelledby="delete-title"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!ready) return;
+        setBusy(true);
+        setError(null);
+        try {
+          await call("delete_account", { token, password: needsPassword ? password : undefined });
+          onDeleted();
+        } catch (err) {
+          setError(errText(err));
+          setBusy(false);
+        }
+      }}
+    >
+      <p id="delete-title">
+        <b>Supprimer définitivement ton compte ?</b>
+      </p>
+      <p className="small">
+        Ton pseudo <b>{me.pseudo}</b>, ton avatar et ton solde disparaissent. Cette action est irréversible.
+        {me.balance > 0 && (
+          <>
+            {" "}
+            Tes <b>{fmt(me.balance)} crédits</b> seront perdus : fais d'abord une demande de retrait si tu veux les récupérer.
+          </>
+        )}
+      </p>
+      <p className="small muted">Impossible pendant une manche ou avec une demande de dépôt ou de retrait en attente.</p>
+      {needsPassword && (
+        <input type="password" autoComplete="current-password" placeholder="Ton mot de passe" aria-label="Ton mot de passe" value={password} onChange={(e) => setPassword(e.target.value)} />
+      )}
+      <input type="text" autoComplete="off" placeholder="Tape SUPPRIMER pour confirmer" aria-label="Tape SUPPRIMER pour confirmer" value={word} onChange={(e) => setWord(e.target.value)} />
+      {error && <p className="error">{error}</p>}
+      <div className="row">
+        <button type="submit" className="btn danger" disabled={!ready || busy}>
+          Supprimer mon compte
+        </button>
+        <button
+          type="button"
+          className="btn ghost"
+          disabled={busy}
+          onClick={() => {
+            setOpen(false);
+            setWord("");
+            setPassword("");
+            setError(null);
+          }}
+        >
+          Annuler
+        </button>
+      </div>
+    </form>
   );
 }

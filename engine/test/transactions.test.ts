@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PAYMENT_METHODS, checkAmount, checkPaymentAccount, checkRequest, cleanAccount, cleanReference, normalizePhone, referenceKey } from "../src/transactions.ts";
+import { PAYMENT_METHODS, checkAmount, checkRefuseReason, cleanRefuseReason, checkPaymentAccount, checkRequest, cleanAccount, cleanReference, normalizePhone, referenceKey } from "../src/transactions.ts";
 
 describe("transactions", () => {
   it("propose Mobile Money et Orange Money, sans IBAN ni PayPal", () => {
@@ -42,5 +42,12 @@ describe("référence unique et coordonnées admin", () => {
     expect(checkPaymentAccount({ account: "+237 670 00 00 00", ussd: "*126*1*1*670000000*{montant}#", note: "" })).toBeNull();
     expect(checkPaymentAccount({ account: "", ussd: "*126*<script>", note: "" })).not.toBeNull();
     expect(checkPaymentAccount({ account: "x".repeat(121), ussd: "", note: "" })).not.toBeNull();
+  });
+  it("exige une raison de refus lisible", () => {
+    expect(checkRefuseReason("  ")).toMatch(/raison/);
+    expect(checkRefuseReason("ok")).toMatch(/raison/);
+    expect(checkRefuseReason("Transfert non reçu")).toBeNull();
+    expect(checkRefuseReason("x".repeat(201))).toMatch(/trop longue/);
+    expect(cleanRefuseReason("  Référence   fausse \n")).toBe("Référence fausse");
   });
 });
