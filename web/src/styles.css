@@ -691,7 +691,20 @@ button.card { cursor: pointer; }
 .adm-badge { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: var(--red); color: #fff; font-size: 0.7rem; vertical-align: middle; text-transform: uppercase; }
 .adm-pactions { display: flex; gap: 8px; flex-wrap: wrap; }
 .adm-bonus { border: 1px solid var(--accent); background: #ff2d3a1a; color: #fff; border-radius: 12px; padding: 9px 10px; font-weight: 800; cursor: pointer; }
-.adm-pactions > * { flex: 1 1 0; min-width: 0; padding-left: 6px; padding-right: 6px; }
+.adm-pactions > * { flex: 1 1 28%; min-width: 0; padding-left: 6px; padding-right: 6px; }
+.adm-danger { border: 1px solid #f8717188; background: #b91c1c33; color: #fecaca; border-radius: 12px; padding: 9px 10px; font-weight: 800; cursor: pointer; }
+.adm-pconfirm { display: grid; gap: 8px; padding: 12px; border-radius: 14px; border: 1px solid #ffb4a988; background: #5c1a1a55; }
+.adm-pconfirm p { margin: 0; }
+.adm-tplayers { font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-reason { display: grid; gap: 8px; }
+.adm-reason label { font-weight: 700; }
+.adm-reason textarea { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; padding: 10px 12px; border-radius: 12px; border: 1px solid #ffffff2a; background: #0008; color: #fff; }
+.adm-reason-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.adm-reason-chips button { border: 1px solid #ffffff33; background: #ffffff0d; color: #fff; border-radius: 999px; padding: 6px 10px; font-size: 0.82rem; cursor: pointer; }
+.adm-reason-chips button.on { border-color: var(--accent); background: #ff2d3a33; }
+.tx-reason { color: #fca5a5; font-size: 0.85rem; overflow-wrap: anywhere; }
+.delete-account { color: #fca5a5; border-color: #f8717166; }
+.delete-confirm input { width: 100%; box-sizing: border-box; }
 .adm-hist-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 
 /* Historique des manches */

@@ -158,7 +158,7 @@ export function App() {
   }
 
   if (page === "admin" && me.is_admin) {
-    return <Admin token={token} onBack={() => openPage("home")} nav={<NavBar page="admin" onPage={openPage} isAdmin />} />;
+    return <Admin token={token} me={me} onBack={() => openPage("home")} nav={<NavBar page="admin" onPage={openPage} isAdmin />} />;
   }
 
   if (page === "regles") {
@@ -218,6 +218,14 @@ export function App() {
           setMe(r.me);
         }}
         onLogout={() => {
+          saveToken(null);
+          setToken(null);
+          setMe(null);
+          setView(null);
+          setInvite(null);
+          openPage("home");
+        }}
+        onDeleted={() => {
           saveToken(null);
           setToken(null);
           setMe(null);

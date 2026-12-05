@@ -120,3 +120,25 @@ export function checkPaymentAccount(a: { account: string; ussd: string; note: st
   if (a.note.length > 200) return "Note trop longue (200 caractères maximum)";
   return null;
 }
+
+/** Raison d'un refus, montrée au joueur dans son historique (LeCerf, 05/12/2026). */
+export const REFUSE_REASON_MIN = 3;
+export const REFUSE_REASON_MAX = 200;
+/** Raisons proposées en un clic à l'administrateur (il peut aussi écrire la sienne). */
+export const REFUSE_REASONS: readonly string[] = [
+  "Transfert non reçu",
+  "Référence introuvable ou incorrecte",
+  "Montant reçu différent du montant demandé",
+  "Numéro de réception invalide",
+];
+
+export function cleanRefuseReason(raw: string): string {
+  return raw.replace(/\s+/g, " ").trim();
+}
+
+export function checkRefuseReason(raw: string): string | null {
+  const r = cleanRefuseReason(raw);
+  if (r.length < REFUSE_REASON_MIN) return "Indique la raison du refus : le joueur la verra";
+  if (r.length > REFUSE_REASON_MAX) return `Raison trop longue (${REFUSE_REASON_MAX} caractères maximum)`;
+  return null;
+}

@@ -220,6 +220,7 @@ function Accueil({
                   </b>
                   <span className="tx-date">{dateFmt.format(new Date(t.created_at)).replace(",", "")}</span>
                   {t.reference && <span className="tx-ref">{t.reference}</span>}
+                  {t.status === "refusee" && t.refuse_reason && <span className="tx-reason">Raison du refus : {t.refuse_reason}</span>}
                   {t.status === "en_attente" && (
                     <button type="button" className="tx-cancel" onClick={() => void onCancel(t.id)}>
                       Annuler la demande

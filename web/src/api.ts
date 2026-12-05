@@ -19,6 +19,8 @@ export interface Me {
   table_id?: string | null;
   avatar?: string | null;
   is_admin?: boolean;
+  /** Administrateur principal : nomme les admins et gère les coordonnées de dépôt. */
+  is_super_admin?: boolean;
   /** Le joueur peut se reconnecter (mot de passe, Google ou Facebook). */
   has_login?: boolean;
   auth_provider?: "google" | "facebook" | null;
@@ -117,6 +119,8 @@ export interface Transaction {
   reference: string | null;
   account: string | null;
   status: "en_attente" | "validee" | "refusee" | "annulee";
+  /** Raison donnée par l'administrateur quand il refuse la demande. */
+  refuse_reason?: string | null;
   created_at: string;
 }
 
@@ -131,7 +135,10 @@ export interface PaymentAccount {
 /** Demande vue par l'administrateur, avec le joueur concerné. */
 export interface AdminTransaction extends Transaction {
   processed_at: string | null;
+  /** Null si le compte a été supprimé (voir player_pseudo). */
   player: { pseudo: string; balance: number } | null;
+  /** Pseudo recopié à la suppression du compte. */
+  player_pseudo?: string | null;
 }
 
 /** Totaux de la page admin. */
@@ -262,7 +269,24 @@ export interface AdminPlayer {
   table_id: string | null;
   avatar: string | null;
   is_admin: boolean;
+  is_super_admin?: boolean;
   last_seen: string | null;
   created_at: string;
   online: boolean;
+}
+
+/** Table ouverte vue par l'administrateur (onglet Tables). */
+export interface AdminTable {
+  id: string;
+  stake: number;
+  capacity: number;
+  status: "waiting" | "playing";
+  roundNo: number;
+  /** Une manche est en cours : la fermeture l'annule (personne ne paie). */
+  roundLive: boolean;
+  isPrivate: boolean;
+  host: string | null;
+  players: Array<{ id: string; pseudo: string; avatar: string | null }>;
+  createdAt: string;
+  updatedAt: string;
 }
