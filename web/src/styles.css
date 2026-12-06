@@ -770,3 +770,7 @@ button.card { cursor: pointer; }
 .dep-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .dep-modal-head h2 { margin: 0; }
 .dep-modal .tx-card { padding: 14px 4px 4px; background: none; border: 0; box-shadow: none; border-radius: 0; }
+
+/* Lien vers la politique de confidentialité (connexion, profil). */
+.legal-link { display: block; margin: 14px auto 0; text-align: center; color: var(--muted); font-size: 0.85rem; text-decoration: underline; }
+.legal-link:hover { color: #ff6b72; }
