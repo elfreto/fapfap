@@ -5,8 +5,8 @@ import { type LoginProvider, enabledProviders, startOAuth } from "./api.ts";
 type Mode = "login" | "signup";
 
 /**
- * Écran de connexion : compte pseudo + mot de passe (connexion ou création), Google (Gmail) ou Facebook.
- * Les boutons Google et Facebook ne sont actifs que si le fournisseur est activé dans Supabase.
+ * Écran de connexion : compte pseudo + mot de passe (connexion ou création) ou Google (Gmail).
+ * Le bouton Google n'est actif que si le fournisseur est activé dans Supabase. Facebook retiré (LeCerf, 2026-12-06).
  */
 export function Welcome(props: {
   busy: boolean;
@@ -102,17 +102,7 @@ export function Welcome(props: {
           </span>
           Continuer avec Gmail
         </button>
-        <button type="button" className="btn oauth facebook" disabled={!providers?.facebook} onClick={() => void oauth("facebook")}>
-          <span className="oauth-logo" aria-hidden="true">
-            f
-          </span>
-          Continuer avec Facebook
-        </button>
-        {providers && (!providers.google || !providers.facebook) && (
-          <p className="tx-hint">
-            {!providers.google && !providers.facebook ? "Gmail et Facebook" : !providers.google ? "Gmail" : "Facebook"} : bientôt disponible.
-          </p>
-        )}
+        {providers && !providers.google && <p className="tx-hint">Gmail : bientôt disponible.</p>}
         {oauthError && <p className="error">{oauthError}</p>}
 
         <button type="button" className="btn ghost" onClick={props.onRules}>
