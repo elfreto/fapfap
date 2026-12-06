@@ -579,6 +579,9 @@ export function ProfilePage(props: {
             </button>
           )}
           <DeleteAccount token={token} me={me} onDeleted={props.onDeleted} />
+          <a className="legal-link" href="/confidentialite" target="_blank" rel="noopener">
+            Politique de confidentialité
+          </a>
         </section>
       </div>
       <NavBar page="profil" onPage={props.onPage} isAdmin={me.is_admin} />

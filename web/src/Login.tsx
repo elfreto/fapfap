@@ -118,6 +118,9 @@ export function Welcome(props: {
         <button type="button" className="btn ghost" onClick={props.onRules}>
           Lire les règles
         </button>
+        <a className="legal-link" href="/confidentialite" target="_blank" rel="noopener">
+          Politique de confidentialité
+        </a>
       </div>
       {props.rules}
     </main>
