@@ -23,6 +23,10 @@
     {
       "source": "/regles",
       "destination": "/index.html"
+    },
+    {
+      "source": "/confidentialite",
+      "destination": "/confidentialite.html"
     }
   ],
   "headers": [
