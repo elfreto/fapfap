@@ -46,8 +46,8 @@ export function Welcome(props: {
   return (
     <main className="screen center">
       <div className="panel login-panel">
-        <h1 className="logo">
-          FapFap <span>♣♦♥♠</span>
+        <h1 className="login-logo">
+          <img src="/icon-512.png" alt="FapFap" width={512} height={512} />
         </h1>
         <p className="muted">Prototype de test entre amis. Crédits virtuels, sans aucune valeur.</p>
         {props.hasInvite && <p className="notice">Tu as été invité à une table. Connecte-toi ou crée un compte pour la rejoindre.</p>}

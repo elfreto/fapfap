@@ -774,3 +774,7 @@ button.card { cursor: pointer; }
 /* Lien vers la politique de confidentialité (connexion, profil). */
 .legal-link { display: block; margin: 14px auto 0; text-align: center; color: var(--muted); font-size: 0.85rem; text-decoration: underline; }
 .legal-link:hover { color: #ff6b72; }
+
+/* Icône FapFap en haut de la page de connexion (LeCerf, 2026-12-06). */
+.login-logo { margin: 0 auto 4px; width: min(200px, 55vw); }
+.login-logo img { display: block; width: 100%; height: auto; border-radius: 22%; box-shadow: 0 0 0 1px #e3101c55, 0 0 28px #e3101c44, 0 10px 24px #000c; }
