@@ -1,3 +1,4 @@
+import { useWakeLock } from "./wakeLock.ts";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Card, SPECIAL_RULES, STARTING_CREDITS, cardId, requiredBalance, sameCard, tableAmounts } from "@fapfap/engine";
 import { ApiError, type TableView, call, realtimeClient } from "./api.ts";
@@ -26,6 +27,7 @@ export function Table({
   setView: (v: TableView) => void;
   onLeave: () => void;
 }) {
+  useWakeLock();
   const { table, me, legal } = view;
   const hand = useMemo(() => sortHand(view.hand), [view.hand]);
   // Manche terminée qu'on n'affiche plus (décision LeCerf) : à l'arrivée sur la table (retour, page rechargée)
