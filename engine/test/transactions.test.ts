@@ -22,7 +22,7 @@ describe("transactions", () => {
     expect(cleanReference("  MP  2611 ")).toBe("MP 2611");
   });
   it("demande un numéro ou une adresse PayPal pour un retrait", () => {
-    expect(checkRequest("retrait", { method: "mobile_money", amount: 2000, account: "+237 699 00 11 22" }, 5000)).toBeNull();
+    expect(checkRequest("retrait", { method: "mobile_money", amount: 2000, account: "+237699001122" }, 5000)).toBeNull();
     expect(checkRequest("retrait", { method: "mobile_money", amount: 2000, account: "12" }, 5000)).toMatch(/Numéro invalide/);
     // PayPal n'est plus proposé (LeCerf, 03/12/2026).
     expect(checkRequest("retrait", { method: "paypal", amount: 2000, account: "moi@exemple.fr" }, 5000)).toMatch(/moyen de paiement/);
@@ -30,12 +30,15 @@ describe("transactions", () => {
     expect(checkRequest("retrait", { method: "iban", amount: 2000, account: "FR76" }, 5000)).toMatch(/moyen/);
   });
   it("nettoie le compte de réception", () => {
-    expect(normalizePhone("+237 699-00-11-22")).toBe("237699001122");
-    expect(normalizePhone("699 00 11 22")).toBe("237699001122");
+    expect(normalizePhone("+237699001122")).toBe("237699001122");
+    expect(normalizePhone("+237 699-00-11-22")).toBeNull();
+    expect(normalizePhone("+237 699001122")).toBeNull();
+    expect(normalizePhone("699001122")).toBeNull();
     expect(normalizePhone("+237 799 00 11 22")).toBeNull();
     expect(normalizePhone("+237 69 00 11 22")).toBeNull();
     expect(normalizePhone("+33 6 12 34 56 78")).toBeNull();
-    expect(cleanAccount("orange_money", "+237 699 00 11 22")).toBe("+237699001122");
+    expect(cleanAccount("orange_money", "+237699001122")).toBe("+237699001122");
+    expect(cleanAccount("orange_money", "+237 699 00 11 22")).toBeNull();
     expect(cleanAccount("paypal", " Moi@Exemple.fr ")).toBe("moi@exemple.fr");
   });
 });

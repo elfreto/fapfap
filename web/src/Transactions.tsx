@@ -449,7 +449,7 @@ function Retrait({ token, me, onDone }: { token: string; me: Me; onDone: (me: Me
             type={info.account === "phone" ? "tel" : "email"}
             inputMode={info.account === "phone" ? "tel" : "email"}
             autoComplete={info.account === "phone" ? "tel" : "email"}
-            placeholder={info.account === "phone" ? "+237 6XX XX XX XX" : "adresse@exemple.com"}
+            placeholder={info.account === "phone" ? "+2376XXXXXXXX" : "adresse@exemple.com"}
             value={account}
             onChange={(e) => setAccount(e.target.value)}
           />
