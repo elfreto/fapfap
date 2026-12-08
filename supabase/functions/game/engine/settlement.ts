@@ -4,7 +4,7 @@ export const STAKES = [25, 50, 100, 200, 300, 400, 500, 1000, 2000, 5000, 10000]
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
 export const COMMISSION_PERCENT = 10;
-export const STARTING_CREDITS = 10_000;
+export const STARTING_CREDITS = 5_000;
 
 export function isValidStake(stake: number): boolean {
   return (STAKES as readonly number[]).includes(stake);

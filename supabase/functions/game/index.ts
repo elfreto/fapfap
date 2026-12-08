@@ -651,7 +651,7 @@ async function handle(body: Record<string, unknown>, caller: string) {
     }
     case "reload": {
       const p = await auth(body.token);
-      if (p.balance >= E.STARTING_CREDITS) throw new HttpError(400, "Recharge possible seulement sous 10 000 crédits");
+      if (p.balance >= E.STARTING_CREDITS) throw new HttpError(400, `Recharge possible seulement sous ${E.STARTING_CREDITS.toLocaleString("fr-FR")} crédits`);
       const amount = E.STARTING_CREDITS - p.balance;
       const { error } = await db.from("players").update({ balance: E.STARTING_CREDITS }).eq("id", p.id).eq("balance", p.balance);
       if (error) throw error;
