@@ -153,6 +153,8 @@ export interface AdminTotals {
   players: number;
   /** Dépôts et retraits validés, par moyen de paiement (orange_money, mobile_money…). */
   methods?: Record<string, { depots: number; retraits: number }>;
+  /** Frais de transfert des retraits validés (0,2 % + 4 du montant demandé), payés par l'organisateur. */
+  transfer_fees?: number;
   /** Crédits offerts : de départ (à l'inscription), bonus des admins, recharges gratuites du prototype. */
   bonus?: { starting: number; bonus: number; reloads: number } | null;
 }

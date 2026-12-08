@@ -6,6 +6,7 @@ import {
   type PaymentMethod,
   STATUS_LABELS,
   WITHDRAW_MAX,
+  WITHDRAW_MIN,
   checkAmount,
   checkRequest,
   withdrawFee,
@@ -425,7 +426,7 @@ function Retrait({ token, me, onDone }: { token: string; me: Me; onDone: (me: Me
         <span>Solde retirable</span>
         <b>{fmt(me.balance)}</b>
       </div>
-      <p className="tx-hint">Maximum {fmt(WITHDRAW_MAX)}. Des frais s'ajoutent selon le moyen de réception.</p>
+      <p className="tx-hint">Minimum {fmt(WITHDRAW_MIN)}, maximum {fmt(WITHDRAW_MAX)}. Des frais s'ajoutent selon le moyen de réception.</p>
       <label>Moyen de réception</label>
       <MethodPicker value={method} onChange={setMethod} />
       {fee > 0 && (
