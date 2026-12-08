@@ -18,7 +18,7 @@ const CORS = {
 const GRACE_MS = 2000;
 
 const PLAYER_COLS = "id, pseudo, balance, table_id, avatar, is_admin, is_super_admin, has_login, auth_provider";
-const TX_COLS = "id, kind, method, amount, reference, account, status, refuse_reason, created_at";
+const TX_COLS = "id, kind, method, amount, fee, reference, account, status, refuse_reason, created_at";
 
 /** Limites par personne. Une partie normale fait moins de 30 appels par minute. */
 const CALLS_PER_MINUTE = 120;
@@ -692,11 +692,12 @@ async function handle(body: Record<string, unknown>, caller: string) {
         p_reference: kind === "depot" ? E.cleanReference(req.reference) : null,
         p_account: kind === "retrait" ? E.cleanAccount(req.method, req.account) : null,
         p_max_pending: E.MAX_PENDING,
+        p_fee: kind === "retrait" ? E.withdrawFee(req.method, req.amount) : 0,
       });
       if (error) {
         const m = String(error.message);
         if (m.includes("trop_de_demandes")) throw new HttpError(400, `${E.MAX_PENDING} demandes sont déjà en attente. Attends leur traitement.`);
-        if (m.includes("solde_insuffisant")) throw new HttpError(400, "Solde retirable insuffisant");
+        if (m.includes("solde_insuffisant")) throw new HttpError(400, "Solde retirable insuffisant (frais compris)");
         if (m.includes("reference_deja_utilisee")) throw new HttpError(400, "Cette référence de transfert a déjà été utilisée");
         throw error;
       }
@@ -723,29 +724,33 @@ async function handle(body: Record<string, unknown>, caller: string) {
         db.from("players").select("id", { count: "exact", head: true }),
       ]);
       for (const r of [pending, done, accounts, caisses, nbPlayers]) if (r.error) throw r.error;
-      // Dépôts et retraits validés, additionnés par moyen de paiement (lus par pages de 1 000 lignes).
-      const moyens: Record<string, { depots: number; retraits: number }> = {};
-      for (let from = 0; ; from += 1000) {
-        const { data, error } = await db.from("transactions").select("kind, method, amount").eq("status", "validee").order("id").range(from, from + 999);
-        if (error) throw error;
-        for (const t of data ?? []) {
-          const m = (moyens[t.method] ??= { depots: 0, retraits: 0 });
-          if (t.kind === "depot") m.depots += Number(t.amount);
-          else m.retraits += Number(t.amount);
+      // Bilan (onglet réservé à l'administrateur principal, LeCerf 08/12/2026) : rien pour les admins secondaires.
+      let totals = null;
+      if (admin.is_super_admin) {
+        // Dépôts et retraits validés, additionnés par moyen de paiement (lus par pages de 1 000 lignes).
+        const moyens: Record<string, { depots: number; retraits: number }> = {};
+        for (let from = 0; ; from += 1000) {
+          const { data, error } = await db.from("transactions").select("kind, method, amount").eq("status", "validee").order("id").range(from, from + 999);
+          if (error) throw error;
+          for (const t of data ?? []) {
+            const m = (moyens[t.method] ??= { depots: 0, retraits: 0 });
+            if (t.kind === "depot") m.depots += Number(t.amount);
+            else m.retraits += Number(t.amount);
+          }
+          if ((data ?? []).length < 1000) break;
         }
-        if ((data ?? []).length < 1000) break;
+        // Vue de la migration 20261208010000 ; tant qu'elle n'est pas collée, le tableau Bonus reste vide.
+        const bonus = await db.from("caisses_bonus").select("credits_depart, bonus, recharges").maybeSingle();
+        totals = {
+          methods: moyens,
+          bonus: bonus.error || !bonus.data
+            ? null
+            : { starting: Number(bonus.data.credits_depart), bonus: Number(bonus.data.bonus), reloads: Number(bonus.data.recharges) },
+          commissions: Number(caisses.data?.caisse_croupier ?? 0),
+          players_balance: Number(caisses.data?.soldes_joueurs ?? 0),
+          players: nbPlayers.count ?? 0,
+        };
       }
-      // Vue de la migration 20261208010000 ; tant qu'elle n'est pas collée, le tableau Bonus reste vide.
-      const bonus = await db.from("caisses_bonus").select("credits_depart, bonus, recharges").maybeSingle();
-      const totals = {
-        methods: moyens,
-        bonus: bonus.error || !bonus.data
-          ? null
-          : { starting: Number(bonus.data.credits_depart), bonus: Number(bonus.data.bonus), reloads: Number(bonus.data.recharges) },
-        commissions: Number(caisses.data?.caisse_croupier ?? 0),
-        players_balance: Number(caisses.data?.soldes_joueurs ?? 0),
-        players: nbPlayers.count ?? 0,
-      };
       // Les coordonnées de dépôt ne sont montrées qu'à l'administrateur principal.
       return { pending: pending.data, done: done.data, accounts: admin.is_super_admin ? accounts.data : [], totals };
     }

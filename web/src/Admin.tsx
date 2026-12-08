@@ -89,9 +89,11 @@ export function Admin({ token, me, onBack, nav }: { token: string; me: Me; onBac
         <button type="button" role="tab" aria-selected={tab === "tables"} className={tab === "tables" ? "on" : ""} onClick={() => setTab("tables")}>
           Tables
         </button>
-        <button type="button" role="tab" aria-selected={tab === "bilan"} className={tab === "bilan" ? "on" : ""} onClick={() => setTab("bilan")}>
-          Bilan
-        </button>
+        {isBoss && (
+          <button type="button" role="tab" aria-selected={tab === "bilan"} className={tab === "bilan" ? "on" : ""} onClick={() => setTab("bilan")}>
+            Bilan
+          </button>
+        )}
         <button type="button" role="tab" aria-selected={tab === "historique"} className={tab === "historique" ? "on" : ""} onClick={() => setTab("historique")}>
           Historique
         </button>
@@ -134,6 +136,7 @@ export function Admin({ token, me, onBack, nav }: { token: string; me: Me; onBac
                       {t.processed_at && ` · traité ${when(t.processed_at)}`}
                     </span>
                     {(t.reference || t.account) && <span className="tx-ref">{t.reference ?? t.account}</span>}
+                    {(t.fee ?? 0) > 0 && <span className="tx-ref">Dont {fmt(t.fee ?? 0)} de frais</span>}
                     {t.status === "refusee" && t.refuse_reason && <span className="tx-reason">Raison : {t.refuse_reason}</span>}
                   </div>
                   <span className="tx-amt">{fmt(t.amount)}</span>
@@ -172,7 +175,7 @@ export function Admin({ token, me, onBack, nav }: { token: string; me: Me; onBac
         />
       )}
 
-      {tab === "bilan" && (totals ? <AdminTotalsTables totals={totals} reserved={reserved} /> : <p className="muted">Chargement…</p>)}
+      {tab === "bilan" && isBoss && (totals ? <AdminTotalsTables totals={totals} reserved={reserved} /> : <p className="muted">Chargement…</p>)}
       {tab === "historique" && <AllHistory token={token} of={historyOf} onPlayer={(id, pseudo) => setHistoryOf({ id, pseudo })} onClear={() => setHistoryOf(null)} />}
 
       {tab === "coordonnees" && isBoss && (
@@ -223,6 +226,14 @@ function PendingCard({ t, onDecide }: { t: AdminTransaction; onDecide: (s: "vali
         <dd>{methodInfo(t.method)?.label}</dd>
         <dt>{depot ? "Référence" : "Envoyer à"}</dt>
         <dd className="adm-ref">{(depot ? t.reference : t.account) ?? "?"}</dd>
+        {!depot && (t.fee ?? 0) > 0 && (
+          <>
+            <dt>Montant à envoyer</dt>
+            <dd>
+              <b>{fmt(t.amount - (t.fee ?? 0))}</b> <span className="muted">(+ {fmt(t.fee ?? 0)} de frais)</span>
+            </dd>
+          </>
+        )}
       </dl>
       <p className="tx-hint adm-help">
         {depot

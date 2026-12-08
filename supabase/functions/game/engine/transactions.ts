@@ -2,7 +2,8 @@
  * Dépôts et retraits (page Transactions), sur le modèle fourni par LeCerf le 23/11/2026.
  * Pas de virement IBAN. Chaque opération est une demande vérifiée par un administrateur :
  * - dépôt : le joueur envoie le transfert puis saisit sa référence ; le solde est crédité à la validation ;
- * - retrait : le montant est réservé (retiré du solde) jusqu'au traitement ; un refus ou une annulation le rend.
+ * - retrait : le montant + les frais (withdrawFee) sont réservés (retirés du solde) jusqu'au traitement ;
+ *   un refus ou une annulation les rend.
  */
 export type TransactionKind = "depot" | "retrait";
 export type PaymentMethod = "paypal" | "mobile_money" | "orange_money";
@@ -34,7 +35,8 @@ export const STATUS_LABELS: Record<TransactionStatus, string> = {
 
 export const DEPOSIT_MIN = 500;
 export const DEPOSIT_MAX = 500_000;
-export const WITHDRAW_MIN = 1_000;
+/** Pas de retrait minimum (LeCerf, 08/12/2026) ; maximum 500 000, dernière tranche de frais. */
+export const WITHDRAW_MAX = 500_000;
 /** Demandes en attente autorisées en même temps par joueur. */
 export const MAX_PENDING = 3;
 
@@ -42,11 +44,18 @@ export function methodInfo(id: string): PaymentMethodInfo | undefined {
   return KNOWN_PAYMENT_METHODS.find((m) => m.id === id);
 }
 
-/** Numéro de téléphone : chiffres seulement (indicatif compris), 8 à 15 chiffres. */
+/**
+ * Numéro Orange Money / MTN Mobile Money (LeCerf, 08/12/2026) : exactement +237 puis 9 chiffres commençant par 6,
+ * sans espace ni tiret (sinon le numéro est rejeté). Les 9 chiffres seuls (6XXXXXXXX) reçoivent +237 automatiquement.
+ * Renvoie les chiffres avec l'indicatif (2376XXXXXXXX), ou null.
+ */
 export function normalizePhone(raw: string): string | null {
-  const digits = raw.replace(/[\s.()-]/g, "").replace(/^\+/, "");
-  return /^\d{8,15}$/.test(digits) ? digits : null;
+  const v = raw.trim();
+  if (/^6\d{8}$/.test(v)) return `237${v}`;
+  return /^\+2376\d{8}$/.test(v) ? v.slice(1) : null;
 }
+
+export const PHONE_FORMAT_HINT = "+237 suivi de 9 chiffres commençant par 6, sans espace ni tiret (ex. +237690000000 ou 690000000)";
 
 export function isEmail(raw: string): boolean {
   return /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i.test(raw.trim());
@@ -60,15 +69,31 @@ export function cleanReference(raw: string): string | null {
 
 const fmt = (n: number) => n.toLocaleString("fr-FR");
 
-/** Étape « Montant » du dépôt et montant du retrait. */
-export function checkAmount(kind: TransactionKind, amount: number, available: number): string | null {
+/**
+ * Frais de retrait ajoutés au montant demandé, selon le moyen (LeCerf, 08/12/2026) :
+ * - Orange Money : 54 jusqu'à 3 333 ; 1,5 % + 4 de 3 334 à 266 666 ; 4 004 de 266 667 à 500 000 ;
+ * - Mobile Money : 54 jusqu'à 3 333 ; 1,5 % de 3 334 à 266 666 ; 4 000 de 266 667 à 500 000.
+ * Le 1,5 % est arrondi au franc supérieur. Le joueur est débité du montant demandé + les frais.
+ */
+export function withdrawFee(method: string, amount: number): number {
+  if (!Number.isInteger(amount) || amount <= 0) return 0;
+  const om = method === "orange_money";
+  if (method !== "orange_money" && method !== "mobile_money") return 0;
+  if (amount <= 3_333) return 54;
+  if (amount <= 266_666) return Math.ceil((amount * 15) / 1000) + (om ? 4 : 0);
+  return om ? 4_004 : 4_000;
+}
+
+/** Étape « Montant » du dépôt et montant du retrait (avec ses frais quand le moyen est connu). */
+export function checkAmount(kind: TransactionKind, amount: number, available: number, method?: string): string | null {
   if (!Number.isInteger(amount) || amount <= 0) return "Saisis un montant valide";
   if (kind === "depot") {
     if (amount < DEPOSIT_MIN) return `Dépôt minimum : ${fmt(DEPOSIT_MIN)}`;
     if (amount > DEPOSIT_MAX) return `Dépôt maximum : ${fmt(DEPOSIT_MAX)}`;
   } else {
-    if (amount < WITHDRAW_MIN) return `Retrait minimum : ${fmt(WITHDRAW_MIN)}`;
-    if (amount > available) return "Solde retirable insuffisant";
+    if (amount > WITHDRAW_MAX) return `Retrait maximum : ${fmt(WITHDRAW_MAX)}`;
+    const total = amount + (method ? withdrawFee(method, amount) : 0);
+    if (total > available) return method ? `Solde insuffisant : ${fmt(total)} avec les frais` : "Solde retirable insuffisant";
   }
   return null;
 }
@@ -79,14 +104,14 @@ export function checkRequest(
   r: { method: string; amount: number; reference?: string; account?: string },
   available: number,
 ): string | null {
-  const amountProblem = checkAmount(kind, r.amount, available);
+  const amountProblem = checkAmount(kind, r.amount, available, r.method);
   if (amountProblem) return amountProblem;
   const m = PAYMENT_METHODS.find((x) => x.id === r.method);
   if (!m) return "Choisis un moyen de paiement";
   if (kind === "depot") {
     if (!cleanReference(r.reference ?? "")) return "Saisis la référence du transfert";
   } else if (m.account === "phone") {
-    if (!normalizePhone(r.account ?? "")) return "Numéro de téléphone invalide";
+    if (!normalizePhone(r.account ?? "")) return `Numéro invalide : ${PHONE_FORMAT_HINT}`;
   } else if (!isEmail(r.account ?? "")) {
     return "Adresse PayPal invalide";
   }

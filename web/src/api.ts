@@ -115,7 +115,10 @@ export interface Transaction {
   id: number;
   kind: "depot" | "retrait";
   method: "paypal" | "mobile_money" | "orange_money";
+  /** Total : pour un retrait, montant demandé + frais (le joueur reçoit amount - fee). */
   amount: number;
+  /** Frais de retrait inclus dans amount (0 pour un dépôt). */
+  fee?: number;
   reference: string | null;
   account: string | null;
   status: "en_attente" | "validee" | "refusee" | "annulee";
