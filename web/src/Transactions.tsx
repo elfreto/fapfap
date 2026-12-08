@@ -5,9 +5,10 @@ import {
   PAYMENT_METHODS,
   type PaymentMethod,
   STATUS_LABELS,
-  WITHDRAW_MIN,
+  WITHDRAW_MAX,
   checkAmount,
   checkRequest,
+  withdrawFee,
   methodInfo,
 } from "@fapfap/engine";
 import { type Me, type PaymentAccount, type Transaction, call } from "./api.ts";
@@ -220,6 +221,7 @@ function Accueil({
                   </b>
                   <span className="tx-date">{dateFmt.format(new Date(t.created_at)).replace(",", "")}</span>
                   {t.reference && <span className="tx-ref">{t.reference}</span>}
+                  {(t.fee ?? 0) > 0 && <span className="tx-ref">Dont {fmt(t.fee ?? 0)} de frais</span>}
                   {t.status === "refusee" && t.refuse_reason && <span className="tx-reason">Raison du refus : {t.refuse_reason}</span>}
                   {t.status === "en_attente" && (
                     <button type="button" className="tx-cancel" onClick={() => void onCancel(t.id)}>
@@ -386,7 +388,8 @@ function Retrait({ token, me, onDone }: { token: string; me: Me; onDone: (me: Me
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const value = Number(amount);
-  const amountProblem = amount ? checkAmount("retrait", value, me.balance) : null;
+  const amountProblem = amount ? checkAmount("retrait", value, me.balance, method ?? undefined) : null;
+  const fee = method && amount ? withdrawFee(method, value) : 0;
   const problem = method ? checkRequest("retrait", { method, amount: value, account }, me.balance) : "Choisis un moyen de réception";
   const info = method ? methodInfo(method) : null;
 
@@ -413,17 +416,29 @@ function Retrait({ token, me, onDone }: { token: string; me: Me; onDone: (me: Me
     >
       <p className="tx-kicker">Retirer des fonds</p>
       <h2>Demande de retrait</h2>
-      <p className="tx-lead">Le montant sera bloqué jusqu'au traitement de ta demande.</p>
+      <p className="tx-lead">Le montant et les frais seront bloqués jusqu'au traitement de ta demande.</p>
       <label htmlFor="ret-amount">Montant en crédits</label>
       <AmountInput id="ret-amount" value={amount} onChange={setAmount} />
       <div className="tx-row">
         <span>Solde retirable</span>
         <b>{fmt(me.balance)}</b>
       </div>
-      <p className="tx-hint">Minimum {fmt(WITHDRAW_MIN)}</p>
-      {amountProblem && <p className="error">{amountProblem}</p>}
+      <p className="tx-hint">Maximum {fmt(WITHDRAW_MAX)}. Des frais s'ajoutent selon le moyen de réception.</p>
       <label>Moyen de réception</label>
       <MethodPicker value={method} onChange={setMethod} />
+      {fee > 0 && (
+        <>
+          <div className="tx-row">
+            <span>Frais {method === "orange_money" ? "Orange Money" : "Mobile Money"}</span>
+            <b>{fmt(fee)}</b>
+          </div>
+          <div className="tx-row">
+            <span>Total débité</span>
+            <b>{fmt(value + fee)}</b>
+          </div>
+        </>
+      )}
+      {amountProblem && <p className="error">{amountProblem}</p>}
       {info && (
         <>
           <label htmlFor="ret-account">{info.account === "phone" ? "Numéro de téléphone" : "Adresse PayPal"}</label>

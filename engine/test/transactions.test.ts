@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PAYMENT_METHODS, checkAmount, checkRefuseReason, cleanRefuseReason, checkPaymentAccount, checkRequest, cleanAccount, cleanReference, normalizePhone, referenceKey } from "../src/transactions.ts";
+import { PAYMENT_METHODS, checkAmount, withdrawFee, checkRefuseReason, cleanRefuseReason, checkPaymentAccount, checkRequest, cleanAccount, cleanReference, normalizePhone, referenceKey } from "../src/transactions.ts";
 
 describe("transactions", () => {
   it("propose Mobile Money et Orange Money, sans IBAN ni PayPal", () => {
@@ -9,7 +9,10 @@ describe("transactions", () => {
     expect(checkAmount("depot", 5000, 0)).toBeNull();
     expect(checkAmount("depot", 100, 0)).toMatch(/minimum/);
     expect(checkAmount("depot", 1_000_000, 0)).toMatch(/maximum/);
-    expect(checkAmount("retrait", 500, 10_000)).toMatch(/minimum/);
+    expect(checkAmount("retrait", 500, 10_000)).toBeNull();
+    expect(checkAmount("retrait", 600_000, 1_000_000)).toMatch(/maximum/);
+    expect(checkAmount("retrait", 1_000, 1_053, "orange_money")).toMatch(/frais/);
+    expect(checkAmount("retrait", 1_000, 1_054, "orange_money")).toBeNull();
     expect(checkAmount("retrait", 20_000, 10_000)).toMatch(/insuffisant/);
     expect(checkAmount("depot", 12.5, 0)).toMatch(/valide/);
   });
@@ -49,5 +52,23 @@ describe("référence unique et coordonnées admin", () => {
     expect(checkRefuseReason("Transfert non reçu")).toBeNull();
     expect(checkRefuseReason("x".repeat(201))).toMatch(/trop longue/);
     expect(cleanRefuseReason("  Référence   fausse \n")).toBe("Référence fausse");
+  });
+});
+
+describe("frais de retrait", () => {
+  it("Orange Money", () => {
+    expect(withdrawFee("orange_money", 1)).toBe(54);
+    expect(withdrawFee("orange_money", 3_333)).toBe(54);
+    expect(withdrawFee("orange_money", 3_334)).toBe(55); // 1,5 % de 3 334 = 50,01 → 51, + 4
+    expect(withdrawFee("orange_money", 10_000)).toBe(154);
+    expect(withdrawFee("orange_money", 266_666)).toBe(4_004);
+    expect(withdrawFee("orange_money", 266_667)).toBe(4_004);
+    expect(withdrawFee("orange_money", 500_000)).toBe(4_004);
+  });
+  it("Mobile Money", () => {
+    expect(withdrawFee("mobile_money", 3_333)).toBe(54);
+    expect(withdrawFee("mobile_money", 10_000)).toBe(150);
+    expect(withdrawFee("mobile_money", 10_001)).toBe(151);
+    expect(withdrawFee("mobile_money", 266_667)).toBe(4_000);
   });
 });

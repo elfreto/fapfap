@@ -2,7 +2,8 @@
  * Dépôts et retraits (page Transactions), sur le modèle fourni par LeCerf le 23/11/2026.
  * Pas de virement IBAN. Chaque opération est une demande vérifiée par un administrateur :
  * - dépôt : le joueur envoie le transfert puis saisit sa référence ; le solde est crédité à la validation ;
- * - retrait : le montant est réservé (retiré du solde) jusqu'au traitement ; un refus ou une annulation le rend.
+ * - retrait : le montant + les frais (withdrawFee) sont réservés (retirés du solde) jusqu'au traitement ;
+ *   un refus ou une annulation les rend.
  */
 export type TransactionKind = "depot" | "retrait";
 export type PaymentMethod = "paypal" | "mobile_money" | "orange_money";
@@ -34,7 +35,8 @@ export const STATUS_LABELS: Record<TransactionStatus, string> = {
 
 export const DEPOSIT_MIN = 500;
 export const DEPOSIT_MAX = 500_000;
-export const WITHDRAW_MIN = 1_000;
+/** Pas de retrait minimum (LeCerf, 08/12/2026) ; maximum 500 000, dernière tranche de frais. */
+export const WITHDRAW_MAX = 500_000;
 /** Demandes en attente autorisées en même temps par joueur. */
 export const MAX_PENDING = 3;
 
@@ -60,15 +62,31 @@ export function cleanReference(raw: string): string | null {
 
 const fmt = (n: number) => n.toLocaleString("fr-FR");
 
-/** Étape « Montant » du dépôt et montant du retrait. */
-export function checkAmount(kind: TransactionKind, amount: number, available: number): string | null {
+/**
+ * Frais de retrait ajoutés au montant demandé, selon le moyen (LeCerf, 08/12/2026) :
+ * - Orange Money : 54 jusqu'à 3 333 ; 1,5 % + 4 de 3 334 à 266 666 ; 4 004 de 266 667 à 500 000 ;
+ * - Mobile Money : 54 jusqu'à 3 333 ; 1,5 % de 3 334 à 266 666 ; 4 000 de 266 667 à 500 000.
+ * Le 1,5 % est arrondi au franc supérieur. Le joueur est débité du montant demandé + les frais.
+ */
+export function withdrawFee(method: string, amount: number): number {
+  if (!Number.isInteger(amount) || amount <= 0) return 0;
+  const om = method === "orange_money";
+  if (method !== "orange_money" && method !== "mobile_money") return 0;
+  if (amount <= 3_333) return 54;
+  if (amount <= 266_666) return Math.ceil((amount * 15) / 1000) + (om ? 4 : 0);
+  return om ? 4_004 : 4_000;
+}
+
+/** Étape « Montant » du dépôt et montant du retrait (avec ses frais quand le moyen est connu). */
+export function checkAmount(kind: TransactionKind, amount: number, available: number, method?: string): string | null {
   if (!Number.isInteger(amount) || amount <= 0) return "Saisis un montant valide";
   if (kind === "depot") {
     if (amount < DEPOSIT_MIN) return `Dépôt minimum : ${fmt(DEPOSIT_MIN)}`;
     if (amount > DEPOSIT_MAX) return `Dépôt maximum : ${fmt(DEPOSIT_MAX)}`;
   } else {
-    if (amount < WITHDRAW_MIN) return `Retrait minimum : ${fmt(WITHDRAW_MIN)}`;
-    if (amount > available) return "Solde retirable insuffisant";
+    if (amount > WITHDRAW_MAX) return `Retrait maximum : ${fmt(WITHDRAW_MAX)}`;
+    const total = amount + (method ? withdrawFee(method, amount) : 0);
+    if (total > available) return method ? `Solde insuffisant : ${fmt(total)} avec les frais` : "Solde retirable insuffisant";
   }
   return null;
 }
@@ -79,7 +97,7 @@ export function checkRequest(
   r: { method: string; amount: number; reference?: string; account?: string },
   available: number,
 ): string | null {
-  const amountProblem = checkAmount(kind, r.amount, available);
+  const amountProblem = checkAmount(kind, r.amount, available, r.method);
   if (amountProblem) return amountProblem;
   const m = PAYMENT_METHODS.find((x) => x.id === r.method);
   if (!m) return "Choisis un moyen de paiement";
