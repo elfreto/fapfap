@@ -747,6 +747,16 @@ function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved
           ["Disponible joueurs", disponible - totals.commissions],
         ]}
       />
+      {totals.bonus && (
+        <TotalsTable
+          title="Bonus"
+          rows={[
+            ["Crédits de départ", totals.bonus.starting],
+            ["Bonus", totals.bonus.bonus],
+            ...(totals.bonus.reloads > 0 ? [["Recharges gratuites", totals.bonus.reloads] as [string, number]] : []),
+          ]}
+        />
+      )}
       <p className="muted small adm-sums-note">
         Montants en FCFA, dépôts et retraits validés seulement. Soldes des joueurs : {fmt(totals.players_balance)} ({totals.players} joueur{totals.players > 1 ? "s" : ""})
         {reserved > 0 && ` · ${fmt(reserved)} en retraits en attente`}.

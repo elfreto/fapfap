@@ -150,6 +150,8 @@ export interface AdminTotals {
   players: number;
   /** Dépôts et retraits validés, par moyen de paiement (orange_money, mobile_money…). */
   methods?: Record<string, { depots: number; retraits: number }>;
+  /** Crédits offerts : de départ (à l'inscription), bonus des admins, recharges gratuites du prototype. */
+  bonus?: { starting: number; bonus: number; reloads: number } | null;
 }
 
 export type LoginProvider = "google" | "facebook";

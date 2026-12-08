@@ -735,8 +735,13 @@ async function handle(body: Record<string, unknown>, caller: string) {
         }
         if ((data ?? []).length < 1000) break;
       }
+      // Vue de la migration 20261208010000 ; tant qu'elle n'est pas collée, le tableau Bonus reste vide.
+      const bonus = await db.from("caisses_bonus").select("credits_depart, bonus, recharges").maybeSingle();
       const totals = {
         methods: moyens,
+        bonus: bonus.error || !bonus.data
+          ? null
+          : { starting: Number(bonus.data.credits_depart), bonus: Number(bonus.data.bonus), reloads: Number(bonus.data.recharges) },
         commissions: Number(caisses.data?.caisse_croupier ?? 0),
         players_balance: Number(caisses.data?.soldes_joueurs ?? 0),
         players: nbPlayers.count ?? 0,
