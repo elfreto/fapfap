@@ -1,11 +1,11 @@
 -- Remise à zéro pour le lancement en argent réel (à coller UNE fois dans l'éditeur SQL Supabase, le jour J).
 -- Efface tout ce qui vient des tests : manches, historique, journal des crédits, dépôts/retraits, tables.
--- Garde les comptes (pseudos, mots de passe, avatars, admin) avec un solde à 0.
+-- Garde les comptes (pseudos, mots de passe, avatars, admin) avec le crédit de départ (200).
 -- Irréversible : faire une sauvegarde avant (Database › Backups, offre Pro), ou exporter les tables.
 
 begin;
 
-update players set balance = 0, table_id = null;
+update players set balance = 200, table_id = null;  -- = STARTING_CREDITS
 
 delete from round_history;
 delete from ledger;
@@ -18,7 +18,7 @@ delete from rate_limits;
 
 commit;
 
--- Vérification attendue : tout à 0.
+-- Vérification attendue : soldes = 200 × nombre de comptes, le reste à 0.
 select
   (select coalesce(sum(balance), 0) from players) as soldes,
   (select count(*) from ledger) as journal,

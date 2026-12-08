@@ -4,8 +4,8 @@ export const STAKES = [25, 50, 100, 200, 300, 400, 500, 1000, 2000, 5000, 10000]
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
 export const COMMISSION_PERCENT = 10;
-/** Crédits offerts à l'inscription : aucun en mode réel (LeCerf, 2026-12-03), on recharge par un dépôt. */
-export const STARTING_CREDITS = 0;
+/** Crédits offerts à l'inscription en mode réel : 200 (LeCerf, 2026-12-08) ; ensuite on recharge par un dépôt. */
+export const STARTING_CREDITS = 200;
 
 export function isValidStake(stake: number): boolean {
   return (STAKES as readonly number[]).includes(stake);
