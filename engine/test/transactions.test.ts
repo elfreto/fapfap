@@ -33,7 +33,9 @@ describe("transactions", () => {
     expect(normalizePhone("+237699001122")).toBe("237699001122");
     expect(normalizePhone("+237 699-00-11-22")).toBeNull();
     expect(normalizePhone("+237 699001122")).toBeNull();
-    expect(normalizePhone("699001122")).toBeNull();
+    expect(normalizePhone("699001122")).toBe("237699001122");
+    expect(cleanAccount("mobile_money", "699001122")).toBe("+237699001122");
+    expect(normalizePhone("699 001 122")).toBeNull();
     expect(normalizePhone("+237 799 00 11 22")).toBeNull();
     expect(normalizePhone("+237 69 00 11 22")).toBeNull();
     expect(normalizePhone("+33 6 12 34 56 78")).toBeNull();

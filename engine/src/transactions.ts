@@ -46,14 +46,16 @@ export function methodInfo(id: string): PaymentMethodInfo | undefined {
 
 /**
  * Numéro Orange Money / MTN Mobile Money (LeCerf, 08/12/2026) : exactement +237 puis 9 chiffres commençant par 6,
- * sans espace ni tiret (sinon le numéro est rejeté). Renvoie les chiffres avec l'indicatif (2376XXXXXXXX), ou null.
+ * sans espace ni tiret (sinon le numéro est rejeté). Les 9 chiffres seuls (6XXXXXXXX) reçoivent +237 automatiquement.
+ * Renvoie les chiffres avec l'indicatif (2376XXXXXXXX), ou null.
  */
 export function normalizePhone(raw: string): string | null {
   const v = raw.trim();
+  if (/^6\d{8}$/.test(v)) return `237${v}`;
   return /^\+2376\d{8}$/.test(v) ? v.slice(1) : null;
 }
 
-export const PHONE_FORMAT_HINT = "+237 suivi de 9 chiffres commençant par 6, sans espace ni tiret (ex. +237690000000)";
+export const PHONE_FORMAT_HINT = "+237 suivi de 9 chiffres commençant par 6, sans espace ni tiret (ex. +237690000000 ou 690000000)";
 
 export function isEmail(raw: string): boolean {
   return /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i.test(raw.trim());
