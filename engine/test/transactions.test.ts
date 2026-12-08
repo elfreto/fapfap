@@ -75,7 +75,8 @@ describe("frais de retrait", () => {
     expect(withdrawFee("orange_money", 500_000)).toBe(4_004);
   });
   it("Mobile Money", () => {
-    expect(withdrawFee("mobile_money", 3_333)).toBe(54);
+    expect(withdrawFee("mobile_money", 3_333)).toBe(50);
+    expect(withdrawFee("mobile_money", 1)).toBe(50);
     expect(withdrawFee("mobile_money", 10_000)).toBe(150);
     expect(withdrawFee("mobile_money", 10_001)).toBe(151);
     expect(withdrawFee("mobile_money", 266_667)).toBe(4_000);

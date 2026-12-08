@@ -72,14 +72,14 @@ const fmt = (n: number) => n.toLocaleString("fr-FR");
 /**
  * Frais de retrait ajoutés au montant demandé, selon le moyen (LeCerf, 08/12/2026) :
  * - Orange Money : 54 jusqu'à 3 333 ; 1,5 % + 4 de 3 334 à 266 666 ; 4 004 de 266 667 à 500 000 ;
- * - Mobile Money : 54 jusqu'à 3 333 ; 1,5 % de 3 334 à 266 666 ; 4 000 de 266 667 à 500 000.
+ * - Mobile Money : 50 jusqu'à 3 333 ; 1,5 % de 3 334 à 266 666 ; 4 000 de 266 667 à 500 000.
  * Le 1,5 % est arrondi au franc supérieur. Le joueur est débité du montant demandé + les frais.
  */
 export function withdrawFee(method: string, amount: number): number {
   if (!Number.isInteger(amount) || amount <= 0) return 0;
   const om = method === "orange_money";
   if (method !== "orange_money" && method !== "mobile_money") return 0;
-  if (amount <= 3_333) return 54;
+  if (amount <= 3_333) return om ? 54 : 50;
   if (amount <= 266_666) return Math.ceil((amount * 15) / 1000) + (om ? 4 : 0);
   return om ? 4_004 : 4_000;
 }
