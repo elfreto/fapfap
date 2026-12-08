@@ -768,8 +768,8 @@ function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved
         ]}
       />
       <p className="muted small adm-sums-note">
-        Montants en FCFA, dépôts et retraits validés seulement. Soldes réels des comptes : {fmt(totals.players_balance)} ({totals.players} joueur{totals.players > 1 ? "s" : ""})
-        {reserved > 0 && ` · ${fmt(reserved)} en retraits en attente`}.
+        Montants en FCFA, dépôts et retraits validés seulement.
+        {reserved > 0 && ` ${fmt(reserved)} en retraits en attente.`}
       </p>
     </section>
   );
