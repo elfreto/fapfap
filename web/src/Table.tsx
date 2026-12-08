@@ -756,7 +756,7 @@ function Outcome({
   won: boolean;
   /** Solde sous 2 × la mise après la manche : on ne peut pas jouer la suivante. */
   lowBalance: { balance: number; needed: number } | null;
-  /** Recharge gratuite du prototype (jusqu'à 10 000 crédits). */
+  /** Recharge gratuite du prototype (jusqu'au crédit de départ, STARTING_CREDITS). */
   onReload: () => Promise<void>;
   /** Dépôt sans quitter la table. */
   onDeposit: () => void;
@@ -771,7 +771,7 @@ function Outcome({
   const special = res.special ? SPECIAL_RULES.find((r) => r.kind === res.special!.special.kind) : null;
   const [reloading, setReloading] = useState(false);
   const [reloadError, setReloadError] = useState<string | null>(null);
-  // La recharge remonte le solde à 10 000 : utile seulement en dessous, et si 10 000 suffit pour la mise.
+  // La recharge remonte le solde au crédit de départ : utile seulement en dessous, et s'il suffit pour la mise.
   const canReload = !!lowBalance && lowBalance.balance < STARTING_CREDITS && STARTING_CREDITS >= lowBalance.needed;
   return (
     <div className={`outcome ${won ? "win" : "lost"}`}>

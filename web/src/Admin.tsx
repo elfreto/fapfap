@@ -76,23 +76,7 @@ export function Admin({ token, me, onBack, nav }: { token: string; me: Me; onBac
         </button>
       </header>
 
-      {totals && (
-        <section className="adm-totals" aria-label="Totaux">
-          <div className="adm-total">
-            <span className="adm-total-label">Contributions au courtier</span>
-            <b className="adm-total-value">{fmt(totals.commissions)}</b>
-            <span className="muted small">10 % des gains de chaque manche</span>
-          </div>
-          <div className="adm-total">
-            <span className="adm-total-label">Argent des joueurs</span>
-            <b className="adm-total-value">{fmt(totals.players_balance)}</b>
-            <span className="muted small">
-              {totals.players} joueur{totals.players > 1 ? "s" : ""}
-              {reserved > 0 && ` · + ${fmt(reserved)} en retraits en attente`}
-            </span>
-          </div>
-        </section>
-      )}
+      {totals && <AdminTotalsTables totals={totals} reserved={reserved} />}
 
       <nav className="adm-tabs" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "attente"} className={tab === "attente" ? "on" : ""} onClick={() => setTab("attente")}>
@@ -704,5 +688,79 @@ function AllHistory({
       </div>
       <HistoryList token={token} rounds={h.rounds} more={h.more} busy={h.busy} error={h.error} onMore={() => void h.loadMore()} onPlayer={onPlayer} meId={player ?? undefined} />
     </>
+  );
+}
+
+/** Tableau à deux colonnes : libellé | montant. */
+function TotalsTable({ title, rows }: { title: string; rows: [string, number][] }) {
+  return (
+    <table className="adm-sum">
+      <caption>{title}</caption>
+      <tbody>
+        {rows.map(([label, value]) => (
+          <tr key={label}>
+            <th scope="row">{label}</th>
+            <td>{fmt(value)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/**
+ * Totaux en haut de la page admin (1 crédit = 1 FCFA) : Orange Money, Mobile Money, puis le total.
+ * Seuls les dépôts et retraits validés comptent.
+ */
+function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved: number }) {
+  const m = totals.methods ?? {};
+  const om = m.orange_money ?? { depots: 0, retraits: 0 };
+  const momo = m.mobile_money ?? { depots: 0, retraits: 0 };
+  const depots = Object.values(m).reduce((sum, x) => sum + x.depots, 0);
+  const retraits = Object.values(m).reduce((sum, x) => sum + x.retraits, 0);
+  const disponible = depots - retraits;
+  return (
+    <section className="adm-sums" aria-label="Totaux">
+      <TotalsTable
+        title="Orange Money"
+        rows={[
+          ["Dépôt OM", om.depots],
+          ["Retrait OM", om.retraits],
+          ["OM disponible", om.depots - om.retraits],
+        ]}
+      />
+      <TotalsTable
+        title="Mobile Money"
+        rows={[
+          ["Dépôt MoMo", momo.depots],
+          ["Retrait MoMo", momo.retraits],
+          ["MoMo disponible", momo.depots - momo.retraits],
+        ]}
+      />
+      <TotalsTable
+        title="Total"
+        rows={[
+          ["Dépôt total", depots],
+          ["Retrait total", retraits],
+          ["Total disponible", disponible],
+          ["Contributions au courtier", totals.commissions],
+          ["Disponible joueurs", disponible - totals.commissions],
+        ]}
+      />
+      {totals.bonus && (
+        <TotalsTable
+          title="Bonus"
+          rows={[
+            ["Crédits de départ", totals.bonus.starting],
+            ["Bonus", totals.bonus.bonus],
+            ...(totals.bonus.reloads > 0 ? [["Recharges gratuites", totals.bonus.reloads] as [string, number]] : []),
+          ]}
+        />
+      )}
+      <p className="muted small adm-sums-note">
+        Montants en FCFA, dépôts et retraits validés seulement. Soldes des joueurs : {fmt(totals.players_balance)} ({totals.players} joueur{totals.players > 1 ? "s" : ""})
+        {reserved > 0 && ` · ${fmt(reserved)} en retraits en attente`}.
+      </p>
+    </section>
   );
 }

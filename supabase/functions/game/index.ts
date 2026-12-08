@@ -651,7 +651,7 @@ async function handle(body: Record<string, unknown>, caller: string) {
     }
     case "reload": {
       const p = await auth(body.token);
-      if (p.balance >= E.STARTING_CREDITS) throw new HttpError(400, "Recharge possible seulement sous 10 000 crédits");
+      if (p.balance >= E.STARTING_CREDITS) throw new HttpError(400, `Recharge possible seulement sous ${E.STARTING_CREDITS.toLocaleString("fr-FR")} crédits`);
       const amount = E.STARTING_CREDITS - p.balance;
       const { error } = await db.from("players").update({ balance: E.STARTING_CREDITS }).eq("id", p.id).eq("balance", p.balance);
       if (error) throw error;
@@ -723,7 +723,25 @@ async function handle(body: Record<string, unknown>, caller: string) {
         db.from("players").select("id", { count: "exact", head: true }),
       ]);
       for (const r of [pending, done, accounts, caisses, nbPlayers]) if (r.error) throw r.error;
+      // Dépôts et retraits validés, additionnés par moyen de paiement (lus par pages de 1 000 lignes).
+      const moyens: Record<string, { depots: number; retraits: number }> = {};
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await db.from("transactions").select("kind, method, amount").eq("status", "validee").order("id").range(from, from + 999);
+        if (error) throw error;
+        for (const t of data ?? []) {
+          const m = (moyens[t.method] ??= { depots: 0, retraits: 0 });
+          if (t.kind === "depot") m.depots += Number(t.amount);
+          else m.retraits += Number(t.amount);
+        }
+        if ((data ?? []).length < 1000) break;
+      }
+      // Vue de la migration 20261208010000 ; tant qu'elle n'est pas collée, le tableau Bonus reste vide.
+      const bonus = await db.from("caisses_bonus").select("credits_depart, bonus, recharges").maybeSingle();
       const totals = {
+        methods: moyens,
+        bonus: bonus.error || !bonus.data
+          ? null
+          : { starting: Number(bonus.data.credits_depart), bonus: Number(bonus.data.bonus), reloads: Number(bonus.data.recharges) },
         commissions: Number(caisses.data?.caisse_croupier ?? 0),
         players_balance: Number(caisses.data?.soldes_joueurs ?? 0),
         players: nbPlayers.count ?? 0,

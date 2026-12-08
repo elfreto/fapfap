@@ -459,10 +459,13 @@ button.card { cursor: pointer; }
 .home-tx { width: 100%; }
 
 /* Page admin des transactions */
-.adm-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-.adm-total { display: grid; gap: 4px; padding: 14px; border-radius: 16px; border: 1px solid #ff2d3a55; background: #0005; min-width: 0; }
-.adm-total-label { color: var(--muted); font-size: 0.8rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
-.adm-total-value { color: var(--accent); font-size: 1.6rem; font-weight: 900; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.adm-sums { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; align-items: start; }
+.adm-sum { width: 100%; border-collapse: collapse; font-weight: 300; font-variant-numeric: tabular-nums; background: #0005; }
+.adm-sum caption { text-align: left; padding: 0 2px 5px; color: var(--accent); font-size: 0.8rem; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; }
+.adm-sum th, .adm-sum td { border: 1px solid #ff2d3a55; padding: 7px 10px; font-weight: 300; }
+.adm-sum th { text-align: left; color: var(--muted); }
+.adm-sum td { text-align: right; color: #fff; white-space: nowrap; }
+.adm-sums-note { grid-column: 1 / -1; margin: 0; font-weight: 300; }
 .adm-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .adm-tabs button { padding: 12px 6px; border-radius: 14px; border: 1px solid #ffffff2a; background: #0004; color: var(--muted); font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; }
 .adm-tabs button.on { border: 2px solid var(--accent); background: #ff2d3a1f; color: var(--accent); }
