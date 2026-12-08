@@ -740,8 +740,11 @@ function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved
   const depots = Object.values(m).reduce((sum, x) => sum + x.depots, 0);
   const retraits = Object.values(m).reduce((sum, x) => sum + x.retraits, 0);
   const b = totals.bonus ?? { starting: 0, bonus: 0, reloads: 0 };
-  // Total disponible = crédits de départ + bonus (+ recharges gratuites du prototype) + dépôts - retraits.
-  const disponible = b.starting + b.bonus + b.reloads + depots - retraits;
+  const transfert = totals.transfer_fees ?? 0;
+  // Total disponible = crédits de départ + bonus (+ recharges gratuites du prototype) + dépôts - retraits - frais de transfert.
+  const disponible = b.starting + b.bonus + b.reloads + depots - retraits - transfert;
+  // Marge nette = contributions au croupier - frais de transfert.
+  const marge = totals.commissions - transfert;
   return (
     <section className="adm-sums" aria-label="Bilan">
       <TotalsTable
@@ -768,14 +771,17 @@ function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved
           ...(b.reloads > 0 ? [["Recharges gratuites", b.reloads] as [string, number]] : []),
           ["Dépôt total", depots],
           ["Retrait total", retraits],
+          ["Frais de transfert", transfert],
           ["Total disponible", disponible],
         ]}
       />
+      <TotalsTable title="Croupier" rows={[["Contributions au croupier", totals.commissions]]} />
       <TotalsTable
         title="Solde"
         rows={[
-          ["Contributions au croupier", totals.commissions],
-          ["Solde des joueurs", disponible - totals.commissions],
+          ["Marge nette", marge],
+          // = départ + bonus + dépôts - retraits - contributions : ce que les joueurs ont encore.
+          ["Solde des joueurs", disponible - marge],
         ]}
       />
       <p className="muted small adm-sums-note">

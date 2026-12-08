@@ -35,7 +35,8 @@ export const STATUS_LABELS: Record<TransactionStatus, string> = {
 
 export const DEPOSIT_MIN = 500;
 export const DEPOSIT_MAX = 500_000;
-/** Pas de retrait minimum (LeCerf, 08/12/2026) ; maximum 500 000, dernière tranche de frais. */
+/** Retrait minimum 100 et maximum 500 000 (LeCerf, 08/12/2026). */
+export const WITHDRAW_MIN = 100;
 export const WITHDRAW_MAX = 500_000;
 /** Demandes en attente autorisées en même temps par joueur. */
 export const MAX_PENDING = 3;
@@ -70,18 +71,33 @@ export function cleanReference(raw: string): string | null {
 const fmt = (n: number) => n.toLocaleString("fr-FR");
 
 /**
- * Frais de retrait ajoutés au montant demandé, selon le moyen (LeCerf, 08/12/2026) :
- * - Orange Money : 54 jusqu'à 3 333 ; 1,5 % + 4 de 3 334 à 266 666 ; 4 004 de 266 667 à 500 000 ;
- * - Mobile Money : 50 jusqu'à 3 333 ; 1,5 % de 3 334 à 266 666 ; 4 000 de 266 667 à 500 000.
- * Le 1,5 % est arrondi au franc supérieur. Le joueur est débité du montant demandé + les frais.
+ * Frais de retrait ajoutés au montant demandé, selon le moyen (LeCerf, 08/12/2026, 2e version) :
+ * - Orange Money : 54 de 100 à 4 999 ; 1 % + 4 de 5 000 à 399 999 ; 4 004 de 400 000 à 500 000 ;
+ * - Mobile Money : 54 de 100 à 4 166 ; 1,2 % + 4 de 4 167 à 333 332 ; 4 004 de 333 333 à 500 000.
+ * Les pourcentages sont arrondis au franc le plus proche (4 167 en MoMo → 54, comme la tranche précédente). Le joueur est débité du montant demandé + les frais.
  */
 export function withdrawFee(method: string, amount: number): number {
   if (!Number.isInteger(amount) || amount <= 0) return 0;
-  const om = method === "orange_money";
-  if (method !== "orange_money" && method !== "mobile_money") return 0;
-  if (amount <= 3_333) return om ? 54 : 50;
-  if (amount <= 266_666) return Math.ceil((amount * 15) / 1000) + (om ? 4 : 0);
-  return om ? 4_004 : 4_000;
+  if (method === "orange_money") {
+    if (amount <= 4_999) return 54;
+    if (amount <= 399_999) return Math.round(amount / 100) + 4;
+    return 4_004;
+  }
+  if (method === "mobile_money") {
+    if (amount <= 4_166) return 54;
+    if (amount <= 333_332) return Math.round((amount * 12) / 1000) + 4;
+    return 4_004;
+  }
+  return 0;
+}
+
+/**
+ * Frais de transfert payés par l'organisateur pour chaque retrait validé (Bilan, LeCerf 08/12/2026) :
+ * 0,2 % du montant demandé (arrondi au franc le plus proche) + 4. Ils ne sont pas débités au joueur.
+ */
+export function transferFee(requested: number): number {
+  if (!Number.isInteger(requested) || requested <= 0) return 0;
+  return Math.round((requested * 2) / 1000) + 4;
 }
 
 /** Étape « Montant » du dépôt et montant du retrait (avec ses frais quand le moyen est connu). */
@@ -91,6 +107,7 @@ export function checkAmount(kind: TransactionKind, amount: number, available: nu
     if (amount < DEPOSIT_MIN) return `Dépôt minimum : ${fmt(DEPOSIT_MIN)}`;
     if (amount > DEPOSIT_MAX) return `Dépôt maximum : ${fmt(DEPOSIT_MAX)}`;
   } else {
+    if (amount < WITHDRAW_MIN) return `Retrait minimum : ${fmt(WITHDRAW_MIN)}`;
     if (amount > WITHDRAW_MAX) return `Retrait maximum : ${fmt(WITHDRAW_MAX)}`;
     const total = amount + (method ? withdrawFee(method, amount) : 0);
     if (total > available) return method ? `Solde insuffisant : ${fmt(total)} avec les frais` : "Solde retirable insuffisant";

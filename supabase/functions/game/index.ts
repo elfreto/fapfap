@@ -729,13 +729,18 @@ async function handle(body: Record<string, unknown>, caller: string) {
       if (admin.is_super_admin) {
         // Dépôts et retraits validés, additionnés par moyen de paiement (lus par pages de 1 000 lignes).
         const moyens: Record<string, { depots: number; retraits: number }> = {};
+        // Frais de transfert payés par l'organisateur : 0,2 % + 4 du montant demandé de chaque retrait validé.
+        let transferFees = 0;
         for (let from = 0; ; from += 1000) {
-          const { data, error } = await db.from("transactions").select("kind, method, amount").eq("status", "validee").order("id").range(from, from + 999);
+          const { data, error } = await db.from("transactions").select("kind, method, amount, fee").eq("status", "validee").order("id").range(from, from + 999);
           if (error) throw error;
           for (const t of data ?? []) {
             const m = (moyens[t.method] ??= { depots: 0, retraits: 0 });
             if (t.kind === "depot") m.depots += Number(t.amount);
-            else m.retraits += Number(t.amount);
+            else {
+              m.retraits += Number(t.amount);
+              transferFees += E.transferFee(Number(t.amount) - Number(t.fee ?? 0));
+            }
           }
           if ((data ?? []).length < 1000) break;
         }
@@ -743,6 +748,7 @@ async function handle(body: Record<string, unknown>, caller: string) {
         const bonus = await db.from("caisses_bonus").select("credits_depart, bonus, recharges").maybeSingle();
         totals = {
           methods: moyens,
+          transfer_fees: transferFees,
           bonus: bonus.error || !bonus.data
             ? null
             : { starting: Number(bonus.data.credits_depart), bonus: Number(bonus.data.bonus), reloads: Number(bonus.data.recharges) },
