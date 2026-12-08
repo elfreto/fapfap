@@ -148,6 +148,8 @@ export interface AdminTotals {
   /** Somme des soldes de tous les joueurs. */
   players_balance: number;
   players: number;
+  /** Dépôts et retraits validés, par moyen de paiement (orange_money, mobile_money…). */
+  methods?: Record<string, { depots: number; retraits: number }>;
 }
 
 export type LoginProvider = "google" | "facebook";
