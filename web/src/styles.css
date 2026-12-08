@@ -459,11 +459,12 @@ button.card { cursor: pointer; }
 .home-tx { width: 100%; }
 
 /* Page admin des transactions */
-.adm-sums { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; align-items: start; }
+.adm-sums { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 10px; align-items: start; }
 .adm-sum { width: 100%; border-collapse: collapse; font-weight: 300; font-variant-numeric: tabular-nums; background: #0005; }
 .adm-sum caption { text-align: left; padding: 0 2px 5px; color: var(--accent); font-size: 0.8rem; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; }
 .adm-sum th, .adm-sum td { border: 1px solid #ff2d3a55; padding: 7px 10px; font-weight: 300; }
-.adm-sum th { text-align: left; color: var(--muted); }
+.adm-sum th { text-align: left; color: var(--muted); width: 1%; white-space: nowrap; }
+.adm-sum-sizer { display: block; height: 0; overflow: hidden; visibility: hidden; }
 .adm-sum td { text-align: right; color: #fff; white-space: nowrap; }
 .adm-sums-note { grid-column: 1 / -1; margin: 0; font-weight: 300; }
 .adm-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }

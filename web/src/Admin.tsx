@@ -7,7 +7,7 @@ import { HistoryList, useHistory } from "./History.tsx";
 const fmt = (n: number) => n.toLocaleString("fr-FR");
 const dateFmt = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const when = (iso: string) => dateFmt.format(new Date(iso)).replace(",", "");
-type Tab = "attente" | "traitees" | "coordonnees" | "joueurs" | "tables" | "historique";
+type Tab = "attente" | "bilan" | "traitees" | "coordonnees" | "joueurs" | "tables" | "historique";
 /** Relecture automatique des demandes. */
 const REFRESH_MS = 20_000;
 
@@ -76,8 +76,6 @@ export function Admin({ token, me, onBack, nav }: { token: string; me: Me; onBac
         </button>
       </header>
 
-      {totals && <AdminTotalsTables totals={totals} reserved={reserved} />}
-
       <nav className="adm-tabs" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "attente"} className={tab === "attente" ? "on" : ""} onClick={() => setTab("attente")}>
           En attente {count > 0 && <span className="adm-count">{count}</span>}
@@ -90,6 +88,9 @@ export function Admin({ token, me, onBack, nav }: { token: string; me: Me; onBac
         </button>
         <button type="button" role="tab" aria-selected={tab === "tables"} className={tab === "tables" ? "on" : ""} onClick={() => setTab("tables")}>
           Tables
+        </button>
+        <button type="button" role="tab" aria-selected={tab === "bilan"} className={tab === "bilan" ? "on" : ""} onClick={() => setTab("bilan")}>
+          Bilan
         </button>
         <button type="button" role="tab" aria-selected={tab === "historique"} className={tab === "historique" ? "on" : ""} onClick={() => setTab("historique")}>
           Historique
@@ -171,6 +172,7 @@ export function Admin({ token, me, onBack, nav }: { token: string; me: Me; onBac
         />
       )}
 
+      {tab === "bilan" && (totals ? <AdminTotalsTables totals={totals} reserved={reserved} /> : <p className="muted">Chargement…</p>)}
       {tab === "historique" && <AllHistory token={token} of={historyOf} onPlayer={(id, pseudo) => setHistoryOf({ id, pseudo })} onClear={() => setHistoryOf(null)} />}
 
       {tab === "coordonnees" && isBoss && (
@@ -691,6 +693,9 @@ function AllHistory({
   );
 }
 
+/** Libellé le plus long : il fixe la largeur de la 1re colonne de tous les tableaux du bilan (+ 1 espace). */
+const SUM_LABEL_SIZER = "Contributions au croupier\u00a0";
+
 /** Tableau à deux colonnes : libellé | montant. */
 function TotalsTable({ title, rows }: { title: string; rows: [string, number][] }) {
   return (
@@ -699,7 +704,12 @@ function TotalsTable({ title, rows }: { title: string; rows: [string, number][] 
       <tbody>
         {rows.map(([label, value]) => (
           <tr key={label}>
-            <th scope="row">{label}</th>
+            <th scope="row">
+              {label}
+              <span className="adm-sum-sizer" aria-hidden="true">
+                {SUM_LABEL_SIZER}
+              </span>
+            </th>
             <td>{fmt(value)}</td>
           </tr>
         ))}
@@ -709,7 +719,7 @@ function TotalsTable({ title, rows }: { title: string; rows: [string, number][] 
 }
 
 /**
- * Totaux en haut de la page admin (1 crédit = 1 FCFA) : Orange Money, Mobile Money, puis le total.
+ * Onglet Bilan (1 crédit = 1 FCFA) : Orange Money, Mobile Money, Total et Solde.
  * Seuls les dépôts et retraits validés comptent.
  */
 function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved: number }) {
@@ -718,9 +728,11 @@ function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved
   const momo = m.mobile_money ?? { depots: 0, retraits: 0 };
   const depots = Object.values(m).reduce((sum, x) => sum + x.depots, 0);
   const retraits = Object.values(m).reduce((sum, x) => sum + x.retraits, 0);
-  const disponible = depots - retraits;
+  const b = totals.bonus ?? { starting: 0, bonus: 0, reloads: 0 };
+  // Total disponible = crédits de départ + bonus (+ recharges gratuites du prototype) + dépôts - retraits.
+  const disponible = b.starting + b.bonus + b.reloads + depots - retraits;
   return (
-    <section className="adm-sums" aria-label="Totaux">
+    <section className="adm-sums" aria-label="Bilan">
       <TotalsTable
         title="Orange Money"
         rows={[
@@ -740,26 +752,24 @@ function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved
       <TotalsTable
         title="Total"
         rows={[
+          ["Crédits de départ", b.starting],
+          ["Bonus", b.bonus],
+          ...(b.reloads > 0 ? [["Recharges gratuites", b.reloads] as [string, number]] : []),
           ["Dépôt total", depots],
           ["Retrait total", retraits],
           ["Total disponible", disponible],
-          ["Contributions au courtier", totals.commissions],
-          ["Disponible joueurs", disponible - totals.commissions],
         ]}
       />
-      {totals.bonus && (
-        <TotalsTable
-          title="Bonus"
-          rows={[
-            ["Crédits de départ", totals.bonus.starting],
-            ["Bonus", totals.bonus.bonus],
-            ...(totals.bonus.reloads > 0 ? [["Recharges gratuites", totals.bonus.reloads] as [string, number]] : []),
-          ]}
-        />
-      )}
+      <TotalsTable
+        title="Solde"
+        rows={[
+          ["Contributions au croupier", totals.commissions],
+          ["Solde des joueurs", disponible - totals.commissions],
+        ]}
+      />
       <p className="muted small adm-sums-note">
-        Montants en FCFA, dépôts et retraits validés seulement. Soldes des joueurs : {fmt(totals.players_balance)} ({totals.players} joueur{totals.players > 1 ? "s" : ""})
-        {reserved > 0 && ` · ${fmt(reserved)} en retraits en attente`}.
+        Montants en FCFA, dépôts et retraits validés seulement.
+        {reserved > 0 && ` ${fmt(reserved)} en retraits en attente.`}
       </p>
     </section>
   );
