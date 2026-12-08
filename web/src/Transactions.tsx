@@ -9,6 +9,8 @@ import {
   checkAmount,
   checkRequest,
   withdrawFee,
+  normalizePhone,
+  PHONE_FORMAT_HINT,
   methodInfo,
 } from "@fapfap/engine";
 import { type Me, type PaymentAccount, type Transaction, call } from "./api.ts";
@@ -447,10 +449,13 @@ function Retrait({ token, me, onDone }: { token: string; me: Me; onDone: (me: Me
             type={info.account === "phone" ? "tel" : "email"}
             inputMode={info.account === "phone" ? "tel" : "email"}
             autoComplete={info.account === "phone" ? "tel" : "email"}
-            placeholder={info.account === "phone" ? "+237…" : "adresse@exemple.com"}
+            placeholder={info.account === "phone" ? "+237 6XX XX XX XX" : "adresse@exemple.com"}
             value={account}
             onChange={(e) => setAccount(e.target.value)}
           />
+          {info.account === "phone" && (
+            <p className={account.trim() && !normalizePhone(account) ? "error" : "tx-hint"}>Format : {PHONE_FORMAT_HINT}</p>
+          )}
         </>
       )}
       {error && <p className="error">{error}</p>}
