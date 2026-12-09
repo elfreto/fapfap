@@ -369,6 +369,12 @@ button.card { cursor: pointer; }
   .actions { flex-direction: column; justify-content: center; width: clamp(130px, 20vw, 200px); padding-top: 56px; }
   .act { flex: none; max-width: none; }
   .table-wrap { --u: min(0.84cqw, 0.84cqh); --hud: 0px; --W0: calc(100cqw - 16 * var(--u) - 100px); }
+  /* Infos (caisse Korat, mise, solde) dans le coin haut droit, une ligne chacune, au-dessus des boutons */
+  .hud-center { left: auto; right: max(10px, env(safe-area-inset-right)); transform: none; width: clamp(130px, 20vw, 200px); }
+  .hud-info { flex-direction: column; align-items: stretch; width: 100%; max-width: none; gap: 2px; padding: 6px 10px; font-size: 0.85rem; }
+  .hud-info > div { justify-content: space-between; }
+  .hud-info > div + div { border-top: 1px solid #e3101c44; padding-top: 2px; }
+  .hud-info > div + div::before { content: none; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   .game { padding-top: 6px; padding-bottom: 6px; }
