@@ -178,19 +178,6 @@ input, select { font: inherit; padding: 10px 12px; border-radius: 10px; border: 
 .felt-cap text { fill: #d9b35c; font-size: 8px; font-weight: 800; letter-spacing: 1.4px; font-family: Georgia, "Times New Roman", serif; }
 .cap-near { bottom: 0; }
 .cap-far { top: 0; rotate: 180deg; }
-/* Table plus large que haute : les bouts passent à gauche (gris) et à droite (doré) */
-@container (min-aspect-ratio: 1/1) {
-  .chevrons { top: 0; bottom: 0; left: auto; right: auto; width: 40%; height: auto; background-size: 100% 50%; background-position: top, bottom; }
-  .chevrons-near { right: 0;
-    background-image: repeating-linear-gradient(135deg, transparent 0 var(--sw), var(--c) var(--sw) calc(2 * var(--sw))), repeating-linear-gradient(45deg, transparent 0 var(--sw), var(--c) var(--sw) calc(2 * var(--sw)));
-    -webkit-mask-image: linear-gradient(to left, #000 45%, transparent); mask-image: linear-gradient(to left, #000 45%, transparent); }
-  .chevrons-far { left: 0;
-    background-image: repeating-linear-gradient(225deg, transparent 0 var(--sw), var(--c) var(--sw) calc(2 * var(--sw))), repeating-linear-gradient(315deg, transparent 0 var(--sw), var(--c) var(--sw) calc(2 * var(--sw)));
-    -webkit-mask-image: linear-gradient(to right, #000 45%, transparent); mask-image: linear-gradient(to right, #000 45%, transparent); }
-  .felt-cap { left: auto; top: 50%; translate: 0 -50%; }
-  .cap-near { right: 0; bottom: auto; rotate: -90deg; }
-  .cap-far { left: 0; rotate: 90deg; }
-}
 .center-info { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: calc(30 * var(--u)); display: grid; gap: calc(1.2 * var(--u)); justify-items: center; text-align: center; font-size: clamp(0.62rem, calc(3.2 * var(--u)), 1rem); z-index: 2; text-shadow: 0 1px 2px #0008; }
 .center-info p { margin: 0; }
 .pot { display: grid; justify-items: center; gap: calc(0.4 * var(--u)); background: linear-gradient(#2a2a2e, #0e0e10); border: calc(0.45 * var(--u)) solid var(--gold); border-radius: calc(2.5 * var(--u)); padding: calc(1 * var(--u)) calc(3 * var(--u)) calc(1.2 * var(--u)); box-shadow: 0 calc(0.6 * var(--u)) calc(1.5 * var(--u)) #0009; }
