@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { STAKES, STARTING_CREDITS, TABLE_PASSWORD_MAX, checkTablePassword, requiredBalance } from "@fapfap/engine";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { STAKES, STARTING_CREDITS, TABLE_PASSWORD_MAX, checkTablePassword, isFreeStake, requiredBalance } from "@fapfap/engine";
 import { ApiError, type LobbyTable, type Me, type ProfileData, call } from "./api.ts";
 import { Avatar, type AvatarChoice, AvatarPicker } from "./Avatar.tsx";
 import { ChangePassword, SetPassword } from "./Login.tsx";
@@ -149,12 +149,110 @@ export function HomePage(props: { me: Me; onPage: (p: MainPage) => void; onRules
 }
 
 /** Formulaire de création : mise, places, table publique ou privée. */
-function CreateTable({ me, onCreate, onClose }: { me: Me; onCreate: (stake: number, capacity: number, password: string | null) => Promise<void>; onClose: () => void }) {
+/** Durée de la recherche d'une table existante avant de créer la sienne. */
+const SEARCH_MS = 10_000;
+/** Intervalle entre deux recherches. */
+const SEARCH_EVERY_MS = 2_000;
+
+/**
+ * Fenêtre « Recherche d'une table… » : cherche une table publique ouverte de même mise et mêmes places
+ * pendant 10 s, puis crée la table (le serveur cherche encore une dernière fois avant de la créer).
+ */
+export function TableSearch(props: {
+  stake: number;
+  capacity: number;
+  onFind: (stake: number, capacity: number) => Promise<boolean>;
+  onCreate: (stake: number, capacity: number, password: string | null) => Promise<void>;
+  onCancel: () => void;
+  onError: (message: string) => void;
+}) {
+  const { stake, capacity } = props;
+  const latest = useRef(props);
+  latest.current = props;
+  const [left, setLeft] = useState(SEARCH_MS / 1000);
+  useEffect(() => {
+    let stop = false;
+    const started = Date.now();
+    const tick = setInterval(() => setLeft(Math.max(0, Math.ceil((SEARCH_MS - (Date.now() - started)) / 1000))), 250);
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    (async () => {
+      try {
+        while (!stop && Date.now() - started < SEARCH_MS - SEARCH_EVERY_MS / 2) {
+          if (await latest.current.onFind(stake, capacity)) return;
+          await wait(Math.min(SEARCH_EVERY_MS, Math.max(0, SEARCH_MS - (Date.now() - started))));
+        }
+        if (stop) return;
+        await wait(Math.max(0, SEARCH_MS - (Date.now() - started)));
+        if (!stop) await latest.current.onCreate(stake, capacity, null);
+      } catch (e) {
+        if (!stop) latest.current.onError(errText(e));
+      }
+    })();
+    return () => {
+      stop = true;
+      clearInterval(tick);
+    };
+  }, [stake, capacity]);
+  return (
+    <div className="search-back" role="dialog" aria-modal="true" aria-labelledby="search-title">
+      <div className="search-sheet">
+        <span className="search-grip" aria-hidden="true" />
+        <button type="button" className="search-close" aria-label="Annuler la recherche" onClick={props.onCancel}>
+          ✕
+        </button>
+        <div className="search-orb" aria-hidden="true">
+          <span className="search-ring" />
+          <span className="search-suits">
+            <b className="noir">♠</b>
+            <b className="rouge">{"\u2665\uFE0E"}</b>
+          </span>
+        </div>
+        <h2 id="search-title">Recherche d'une table…</h2>
+        <p>
+          On cherche une table publique de <b>{capacity} joueurs</b>{" "}
+          {isFreeStake(stake) ? (
+            <>
+              en <b>partie gratuite</b>
+            </>
+          ) : (
+            <>
+              avec une mise de <b>{fmt(stake)} crédits</b>
+            </>
+          )}
+          . Si aucune table n'est trouvée après 10
+          secondes, ta table est créée automatiquement avec ces critères et tu es dirigé vers le jeu.
+        </p>
+        <div className="search-bar" aria-hidden="true">
+          <span style={{ animationDuration: `${SEARCH_MS}ms` }} />
+        </div>
+        <p className="search-left" aria-live="polite">
+          {left > 0 ? `Création dans ${left} s` : "Création de la table…"}
+        </p>
+        <button type="button" className="btn ghost search-cancel" onClick={props.onCancel}>
+          Annuler
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function CreateTable({
+  me,
+  onCreate,
+  onFind,
+  onClose,
+}: {
+  me: Me;
+  onCreate: (stake: number, capacity: number, password: string | null) => Promise<void>;
+  onFind: (stake: number, capacity: number) => Promise<boolean>;
+  onClose: () => void;
+}) {
   const [stake, setStake] = useState(() => (STAKES as readonly number[]).find((s) => s === 100 && me.balance >= requiredBalance(s)) ?? STAKES[0]);
   const [capacity, setCapacity] = useState(4);
   const [privee, setPrivee] = useState(false);
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const problem = privee && password ? checkTablePassword(password) : null;
   const ready = !privee || (!!password && !problem);
@@ -164,8 +262,13 @@ function CreateTable({ me, onCreate, onClose }: { me: Me; onCreate: (stake: numb
       onSubmit={async (e) => {
         e.preventDefault();
         if (!ready) return;
-        setBusy(true);
         setError(null);
+        if (!privee) {
+          // Table publique : on cherche d'abord une table existante avec les mêmes critères.
+          setSearching(true);
+          return;
+        }
+        setBusy(true);
         try {
           await onCreate(stake, capacity, privee ? password : null);
         } catch (err) {
@@ -174,6 +277,19 @@ function CreateTable({ me, onCreate, onClose }: { me: Me; onCreate: (stake: numb
         }
       }}
     >
+      {searching && (
+        <TableSearch
+          stake={stake}
+          capacity={capacity}
+          onFind={onFind}
+          onCreate={onCreate}
+          onCancel={() => setSearching(false)}
+          onError={(m) => {
+            setSearching(false);
+            setError(m);
+          }}
+        />
+      )}
       <h2>Créer une table</h2>
       <label>Type de table</label>
       <div className="seg">
@@ -184,7 +300,11 @@ function CreateTable({ me, onCreate, onClose }: { me: Me; onCreate: (stake: numb
           🔒 Privée
         </button>
       </div>
-      <p className="tx-hint">{privee ? "Seuls ceux qui ont le mot de passe peuvent s'asseoir." : "Tout le monde peut s'asseoir depuis le Salon."}</p>
+      <p className="tx-hint">
+        {privee
+          ? "Seuls ceux qui ont le mot de passe peuvent s'asseoir."
+          : "Tout le monde peut s'asseoir depuis le Salon. Si une table publique de même mise et même nombre de places a une place libre, tu y es placé."}
+      </p>
       {privee && (
         <>
           <label htmlFor="table-pw">Mot de passe de la table</label>
@@ -195,10 +315,11 @@ function CreateTable({ me, onCreate, onClose }: { me: Me; onCreate: (stake: numb
       <select id="stake" value={stake} onChange={(e) => setStake(Number(e.target.value) as typeof stake)}>
         {STAKES.map((s) => (
           <option key={s} value={s} disabled={me.balance < requiredBalance(s)}>
-            {fmt(s)} crédits {me.balance < requiredBalance(s) ? "(solde insuffisant)" : ""}
+            {isFreeStake(s) ? "Gratuite" : `${fmt(s)} crédits`} {me.balance < requiredBalance(s) ? "(solde insuffisant)" : ""}
           </option>
         ))}
       </select>
+      {isFreeStake(stake) && <p className="tx-hint">Partie gratuite : pas de mise ni de caisse Korat, personne ne gagne ni ne perd de crédits.</p>}
       <label>Nombre de places</label>
       <div className="seg">
         {[2, 3, 4].map((n) => (
@@ -246,9 +367,9 @@ function LobbyRow({ t, me, ask, onJoin }: { t: LobbyTable; me: Me; ask: boolean;
   return (
     <li className={`salon-table${t.isPrivate ? " private" : ""}`}>
       <div className="salon-top">
-        <div className="salon-stake">
-          <b>{fmt(t.stake)}</b>
-          <small>mise</small>
+        <div className={`salon-stake${isFreeStake(t.stake) ? " free" : ""}`}>
+          <b>{isFreeStake(t.stake) ? "Gratuit" : fmt(t.stake)}</b>
+          <small>{isFreeStake(t.stake) ? "sans mise" : "mise"}</small>
         </div>
         <div className="salon-info">
           <p>
@@ -309,6 +430,7 @@ export function SalonPage(props: {
   onMe: (me: Me) => void;
   onPage: (p: MainPage) => void;
   onCreate: (stake: number, capacity: number, password: string | null) => Promise<void>;
+  onFind: (stake: number, capacity: number) => Promise<boolean>;
   onJoin: (code: string, password?: string) => Promise<void>;
   askCode: string | null;
 }) {
@@ -353,7 +475,7 @@ export function SalonPage(props: {
           </button>
         </PageHead>
         {create ? (
-          <CreateTable me={props.me} onCreate={props.onCreate} onClose={() => setCreate(false)} />
+          <CreateTable me={props.me} onCreate={props.onCreate} onFind={props.onFind} onClose={() => setCreate(false)} />
         ) : (
           <button type="button" className="btn primary salon-new" onClick={() => setCreate(true)}>
             + Créer une table

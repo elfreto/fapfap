@@ -1,6 +1,6 @@
 import { useWakeLock } from "./wakeLock.ts";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { type Card, SPECIAL_RULES, STARTING_CREDITS, cardId, requiredBalance, sameCard, tableAmounts } from "@fapfap/engine";
+import { type Card, SPECIAL_RULES, STARTING_CREDITS, cardId, isFreeStake, requiredBalance, sameCard, tableAmounts } from "@fapfap/engine";
 import { ApiError, type TableView, call, realtimeClient } from "./api.ts";
 import { Avatar, type AvatarChoice, AvatarPicker } from "./Avatar.tsx";
 import { CardFace, sortHand, cardLabel } from "./cards.tsx";
@@ -326,6 +326,8 @@ export function Table({
   }
   // Sommes de la manche en cours : pot (1 × la mise par joueur) et caisse Korat du joueur (1 × la mise).
   const amounts = tableAmounts(table.stake, active ? round!.players.length : 0);
+  // Partie gratuite : ni mise, ni caisse Korat, ni pot.
+  const free = isFreeStake(table.stake);
   const myBalance = table.balances[me.id] ?? me.balance;
   const available = active && inRound ? Math.max(0, myBalance - amounts.lockedPerPlayer) : myBalance;
 
@@ -338,14 +340,23 @@ export function Table({
     <main className="game">
       <div className="hud hud-center">
         <dl className="hud-info">
-          <div>
-            <dt>Caisse Korat</dt>
-            <dd>{fmt(amounts.koratFund)}</dd>
-          </div>
-          <div>
-            <dt>Mise</dt>
-            <dd>{fmt(table.stake)}</dd>
-          </div>
+          {free ? (
+            <div>
+              <dt>Partie</dt>
+              <dd>Gratuite</dd>
+            </div>
+          ) : (
+            <>
+              <div>
+                <dt>Caisse Korat</dt>
+                <dd>{fmt(amounts.koratFund)}</dd>
+              </div>
+              <div>
+                <dt>Mise</dt>
+                <dd>{fmt(table.stake)}</dd>
+              </div>
+            </>
+          )}
           <div>
             <dt>Solde</dt>
             <dd>{fmt(available)}</dd>
@@ -408,9 +419,9 @@ export function Table({
               <>
                 <div className="pot">
                   <span className="pot-round">Manche n°{table.roundNo}</span>
-                  <span className="pot-label">Pot</span>
+                  <span className="pot-label">{free ? "Partie" : "Pot"}</span>
                   <span className="pot-value">
-                    {fmt(amounts.pot)}
+                    {free ? "Gratuite" : fmt(amounts.pot)}
                   </span>
                 </div>
               </>
@@ -680,7 +691,7 @@ export function Table({
             {confirm === "abandon" ? (
               <>
                 <h2>Abandonner la manche ?</h2>
-                <p>Vous paierez {fmt(table.stake)} crédits au vainqueur et ne pourrez plus jouer cette manche.</p>
+                <p>{free ? "Partie gratuite : vous ne paierez rien, mais vous ne pourrez plus jouer cette manche." : `Vous paierez ${fmt(table.stake)} crédits au vainqueur et ne pourrez plus jouer cette manche.`}</p>
               </>
             ) : stillPlaying && !abandonOpen ? (
               <>
@@ -690,7 +701,7 @@ export function Table({
             ) : (
               <>
                 <h2>Quitter la table ?</h2>
-                <p>{stillPlaying ? `Une manche est en cours : vous abandonnerez et paierez ${fmt(table.stake)} crédits.` : "Vous pourrez revenir avec le code de la table."}</p>
+                <p>{stillPlaying ? free ? "Une manche est en cours : vous l'abandonnerez (partie gratuite, rien à payer)." : `Une manche est en cours : vous abandonnerez et paierez ${fmt(table.stake)} crédits.` : "Vous pourrez revenir avec le code de la table."}</p>
               </>
             )}
             <div className="row">
@@ -777,10 +788,15 @@ function Outcome({
     <div className={`outcome ${won ? "win" : "lost"}`}>
       <p className="outcome-round">Manche n°{view.table.roundNo}</p>
       <h2 className="outcome-title">{won ? "TU AS WIN LE GUIO" : "TU AS LOST LE GUIO"}</h2>
-      {won && (
+      {won && !isFreeStake(view.table.stake) && (
         <p className="outcome-gain">
           <b>+ {fmt(gross)}</b>
           <span>Pot brut avant commission</span>
+        </p>
+      )}
+      {isFreeStake(view.table.stake) && (
+        <p className="outcome-gain">
+          <span>Partie gratuite : aucun crédit gagné ni perdu</span>
         </p>
       )}
       {res.reason === "special" && (
@@ -893,6 +909,13 @@ function Result({
         {res.payout === "korat" && <b className="korat"> · Korat</b>}
       </p>
       {res.reason === "special" && <AllHands view={view} name={name} />}
+      {isFreeStake(table.stake) ? (
+        <p className="muted small">
+          Partie gratuite : aucun crédit gagné ni perdu.
+          {table.nextFirstPlayer && ` Prochaine manche : ${name(table.nextFirstPlayer)} commence.`}
+        </p>
+      ) : (
+      <>
       <table className="payments">
         <thead>
           <tr>
@@ -921,13 +944,15 @@ function Result({
         Gain {fmt(s.gain)} − contribution du croupier 10 % ({fmt(s.commission)}).
         {table.nextFirstPlayer && ` Prochaine manche : ${name(table.nextFirstPlayer)} commence.`}
       </p>
+      </>
+      )}
       <button type="button" className="btn primary" disabled={!canNext} onClick={onNext}>
         {waiting !== undefined ? "Prêt ✓" : "Manche suivante"}
       </button>
       {waiting !== undefined ? (
         <p className="muted small">En attente des autres joueurs{waiting !== null ? ` · ${waiting} s` : ""}</p>
       ) : (
-        !canNext && <p className="muted small">Il faut au moins 2 joueurs avec 2 × la mise.</p>
+        !canNext && <p className="muted small">{isFreeStake(table.stake) ? "Il faut au moins 2 joueurs." : "Il faut au moins 2 joueurs avec 2 × la mise."}</p>
       )}
     </div>
   );

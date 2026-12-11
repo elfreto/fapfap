@@ -183,6 +183,12 @@ export function App() {
         onCreate={async (stake, capacity, password) => {
           sitDown(await call<TableView>("create", { token, stake, capacity, private: password !== null, password }));
         }}
+        onFind={async (stake, capacity) => {
+          const r = await call<(TableView & { found: true }) | { found: false }>("find", { token, stake, capacity });
+          if (!r.found) return false;
+          sitDown(r);
+          return true;
+        }}
         onJoin={async (code, password) => {
           sitDown(await call<TableView>("join", { token, code, password }));
         }}

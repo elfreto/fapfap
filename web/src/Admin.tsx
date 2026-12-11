@@ -636,7 +636,7 @@ function Tables({ token, onClosed }: { token: string; onClosed: (msg: string) =>
                   </span>
                   <span className="adm-tplayers">{t.players.length ? t.players.map((p) => p.pseudo).join(", ") : "Personne n'est assis"}</span>
                 </div>
-                <span className="tx-amt">Mise {fmt(t.stake)}</span>
+                <span className="tx-amt">{t.stake === 0 ? "Gratuite" : `Mise ${fmt(t.stake)}`}</span>
               </div>
               {confirm === t.id ? (
                 <div className="adm-pconfirm">

@@ -1,6 +1,17 @@
 import type { Payout } from "./special.ts";
 
-export const STAKES = [25, 50, 100, 200, 300, 400, 500, 1000, 2000, 5000, 10000] as const;
+/** Mise 0 = partie gratuite (LeCerf, 11/12/2026) : ni mise, ni caisse Korat, personne ne gagne ni ne perd de crédits. */
+export const FREE_STAKE = 0;
+export const STAKES = [FREE_STAKE, 25, 50, 100, 200, 300, 400, 500, 1000, 2000, 5000, 10000] as const;
+
+export function isFreeStake(stake: number): boolean {
+  return stake === FREE_STAKE;
+}
+
+/** Libellé d'une mise : « Gratuite » ou le montant. */
+export function stakeLabel(stake: number): string {
+  return isFreeStake(stake) ? "Gratuite" : stake.toLocaleString("fr-FR");
+}
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
 export const COMMISSION_PERCENT = 10;

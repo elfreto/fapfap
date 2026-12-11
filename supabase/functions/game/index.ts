@@ -433,6 +433,42 @@ async function leaveCurrent(player: Player) {
 }
 
 /**
+ * Table publique : assoit le joueur à une table ouverte de même mise et mêmes places qui a une place libre,
+ * sinon (create) crée la table. Recherche et placement se font en une transaction verrouillée côté base.
+ * Renvoie null si aucune table n'a été trouvée et que la création n'était pas demandée.
+ */
+async function seatOrCreate(p: Player, stake: number, capacity: number, create: boolean) {
+  if (create) {
+    // Ménage : les tables fermées depuis plus d'un jour sont supprimées.
+    await db.from("game_tables").delete().eq("status", "closed").lt("updated_at", new Date(Date.now() - CLOSED_TABLE_TTL_MS).toISOString());
+  }
+  type Seated = { id: string; created: boolean } | null;
+  let seated: Seated = null;
+  for (let i = 0; i < 5; i++) {
+    const { data, error } = await db.rpc("seat_or_create_table", { p_player: p.id, p_stake: stake, p_capacity: capacity, p_create: create, p_code: randomCode() });
+    if (!error) {
+      seated = data as Seated;
+      break;
+    }
+    // Code déjà pris par une autre table : on retente avec un autre code.
+    if (error.code !== "23505" || i === 4) throw error;
+  }
+  if (!seated) return null;
+  // Publie la vue de la table avec le nouveau joueur.
+  const t = await loadTable(seated.id);
+  let loaded: Loaded;
+  try {
+    loaded = await commit(t, {});
+  } catch (e) {
+    if (!(e instanceof HttpError) || e.status !== 409) throw e;
+    // Un autre joueur vient d'arriver et a déjà publié la table : on relit simplement.
+    const fresh = await loadTable(seated.id);
+    loaded = { table: fresh, players: await loadPlayers([...new Set([...fresh.seats, ...(fresh.state.round?.players ?? [])])]) };
+  }
+  return { ...viewOf(p, loaded), created: seated.created };
+}
+
+/**
  * Supprime un compte (par un admin : by = son id ; par le joueur lui-même : by = null).
  * Jamais un administrateur. Le joueur doit avoir fini sa manche et n'avoir aucune demande en attente ;
  * s'il est assis entre deux manches, il est d'abord levé de la table.
@@ -941,11 +977,14 @@ async function handle(body: Record<string, unknown>, caller: string) {
       await removeOldPhoto(p.avatar, avatar);
       return { me: { ...p, avatar } };
     }
+    case "find":
     case "create": {
+      // « find » : cherche seulement une table publique ouverte (mêmes mise et places) et y assoit le joueur.
+      // « create » : même recherche, puis création si aucune table ne convient (table privée : création directe).
       const p = await auth(body.token);
       const stake = Number(body.stake);
       const capacity = Number(body.capacity);
-      const isPrivate = body.private === true;
+      const isPrivate = action === "create" && body.private === true;
       const tablePassword = typeof body.password === "string" ? body.password : "";
       if (isPrivate) {
         const problem = E.checkTablePassword(tablePassword);
@@ -956,15 +995,19 @@ async function handle(body: Record<string, unknown>, caller: string) {
       if (!E.canPlay(p.balance, stake)) throw new HttpError(400, "Solde insuffisant, recharger");
       if (await engagedTable(p.id)) throw new HttpError(400, "Terminez d'abord votre manche en cours");
       await leaveCurrent(p);
+      if (!isPrivate) {
+        const seated = await seatOrCreate(p, stake, capacity, action === "create");
+        return seated ? { ...seated, found: true } : { found: false };
+      }
       // Ménage : les tables fermées depuis plus d'un jour sont supprimées.
       await db.from("game_tables").delete().eq("status", "closed").lt("updated_at", new Date(Date.now() - CLOSED_TABLE_TTL_MS).toISOString());
-      const passwordHash = isPrivate ? await hashPassword(tablePassword) : null;
+      const passwordHash = await hashPassword(tablePassword);
       let code = "";
       for (let i = 0; i < 5; i++) {
         code = randomCode();
         const { error } = await db
           .from("game_tables")
-          .insert({ id: code, stake, capacity, seats: [], status: "waiting", is_private: isPrivate, password_hash: passwordHash, created_by: p.id });
+          .insert({ id: code, stake, capacity, seats: [], status: "waiting", is_private: true, password_hash: passwordHash, created_by: p.id });
         if (!error) break;
         if (i === 4) throw error;
       }

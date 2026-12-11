@@ -104,7 +104,7 @@ export function HistoryList({
               </div>
               <div className="hist-meta">
                 Table {r.table_id}
-                {r.stake !== null && ` · mise ${fmt(r.stake)}`}
+                {r.stake !== null && (r.stake === 0 ? " · gratuite" : ` · mise ${fmt(r.stake)}`)}
                 {howWon(r) && ` · ${howWon(r)}`}
               </div>
               {mine && (
