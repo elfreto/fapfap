@@ -809,3 +809,8 @@ button.card { cursor: pointer; }
   .search-sheet p { font-size: 0.92rem; line-height: 1.35; }
   .search-cancel { padding: 10px; margin-top: 0; }
 }
+
+/* Table gratuite dans le Salon : pastille noire cerclée de rouge au lieu du jeton rouge. */
+.salon-stake.free { background: radial-gradient(circle at 35% 30%, #3a3a3a, #121212 60%, #000); border: 1px solid #ff2d3a; }
+.salon-stake.free b { font-size: 0.85rem; }
+.salon-stake.free small { font-size: 0.55rem; }

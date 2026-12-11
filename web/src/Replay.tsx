@@ -152,7 +152,7 @@ export function Replay({ token, round, onClose }: { token: string; round: Histor
             <h2>Manche n°{r.round_no || "?"}</h2>
             <span className="muted small">
               Table {r.table_id}
-              {r.stake !== null && ` · mise ${fmt(r.stake)}`}
+              {r.stake !== null && (r.stake === 0 ? " · gratuite" : ` · mise ${fmt(r.stake)}`)}
             </span>
           </div>
           <button type="button" className="tx-icon" aria-label="Fermer" onClick={onClose}>

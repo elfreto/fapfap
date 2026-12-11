@@ -12,6 +12,7 @@ describe("table et solde", () => {
   it("n'accepte que les mises prévues", () => {
     expect(isValidStake(500)).toBe(true);
     expect(isValidStake(150)).toBe(false);
+    expect(isValidStake(0)).toBe(true);
   });
 
   it("exige 2 × la mise : 999 refusé, 1 000 accepté pour une mise de 500 (T02, T03)", () => {
@@ -57,5 +58,15 @@ describe("paiements et commission (exemples du doc, 4 joueurs, mise 100)", () =>
 
   it("un joueur qui a abandonné ne peut pas gagner", () => {
     expect(() => settle({ stake: 100, players: ["A", "B"], winner: "A", payout: "simple", abandoned: ["A"] })).toThrow();
+  });
+});
+
+describe("partie gratuite (mise 0)", () => {
+  it("personne ne gagne ni ne perd, même par Korat ou abandon", () => {
+    const s = settle({ stake: 0, players: ["A", "B", "C"], winner: "A", payout: "korat", abandoned: ["C"], lateAbandoned: ["C"], lateDouble: true });
+    expect(s.gain).toBe(0);
+    expect(s.commission).toBe(0);
+    expect(Object.values(s.net).every((n) => n === 0)).toBe(true);
+    expect(canPlay(0, 0)).toBe(true);
   });
 });

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { STAKES, STARTING_CREDITS, TABLE_PASSWORD_MAX, checkTablePassword, requiredBalance } from "@fapfap/engine";
+import { STAKES, STARTING_CREDITS, TABLE_PASSWORD_MAX, checkTablePassword, isFreeStake, requiredBalance } from "@fapfap/engine";
 import { ApiError, type LobbyTable, type Me, type ProfileData, call } from "./api.ts";
 import { Avatar, type AvatarChoice, AvatarPicker } from "./Avatar.tsx";
 import { ChangePassword, SetPassword } from "./Login.tsx";
@@ -209,7 +209,17 @@ export function TableSearch(props: {
         </div>
         <h2 id="search-title">Recherche d'une table…</h2>
         <p>
-          On cherche une table publique de <b>{capacity} joueurs</b> avec une mise de <b>{fmt(stake)} crédits</b>. Si aucune table n'est trouvée après 10
+          On cherche une table publique de <b>{capacity} joueurs</b>{" "}
+          {isFreeStake(stake) ? (
+            <>
+              en <b>partie gratuite</b>
+            </>
+          ) : (
+            <>
+              avec une mise de <b>{fmt(stake)} crédits</b>
+            </>
+          )}
+          . Si aucune table n'est trouvée après 10
           secondes, ta table est créée automatiquement avec ces critères et tu es dirigé vers le jeu.
         </p>
         <div className="search-bar" aria-hidden="true">
@@ -305,10 +315,11 @@ function CreateTable({
       <select id="stake" value={stake} onChange={(e) => setStake(Number(e.target.value) as typeof stake)}>
         {STAKES.map((s) => (
           <option key={s} value={s} disabled={me.balance < requiredBalance(s)}>
-            {fmt(s)} crédits {me.balance < requiredBalance(s) ? "(solde insuffisant)" : ""}
+            {isFreeStake(s) ? "Gratuite" : `${fmt(s)} crédits`} {me.balance < requiredBalance(s) ? "(solde insuffisant)" : ""}
           </option>
         ))}
       </select>
+      {isFreeStake(stake) && <p className="tx-hint">Partie gratuite : pas de mise ni de caisse Korat, personne ne gagne ni ne perd de crédits.</p>}
       <label>Nombre de places</label>
       <div className="seg">
         {[2, 3, 4].map((n) => (
@@ -356,9 +367,9 @@ function LobbyRow({ t, me, ask, onJoin }: { t: LobbyTable; me: Me; ask: boolean;
   return (
     <li className={`salon-table${t.isPrivate ? " private" : ""}`}>
       <div className="salon-top">
-        <div className="salon-stake">
-          <b>{fmt(t.stake)}</b>
-          <small>mise</small>
+        <div className={`salon-stake${isFreeStake(t.stake) ? " free" : ""}`}>
+          <b>{isFreeStake(t.stake) ? "Gratuit" : fmt(t.stake)}</b>
+          <small>{isFreeStake(t.stake) ? "sans mise" : "mise"}</small>
         </div>
         <div className="salon-info">
           <p>
