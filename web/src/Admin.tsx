@@ -803,7 +803,7 @@ function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved
         rows={[
           ["Commissions", totals.commissions],
           ["Rakeback", rakeback],
-          ["Commission nette", commissionNette, "good"],
+          ["Commission nette", commissionNette],
         ]}
       />
       <TotalsTable
@@ -811,6 +811,8 @@ function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved
         rows={[
           // Argent réel des joueurs (somme des soldes).
           ["Solde des joueurs", totals.players_balance],
+          // Ce qui revient à la maison : commission nette - frais de transfert (LeCerf, 14/12/2026).
+          ["Solde de la maison", commissionNette - transfert, "good"],
         ]}
       />
       <p className="muted small adm-sums-note">

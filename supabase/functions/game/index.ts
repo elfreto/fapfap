@@ -219,7 +219,7 @@ async function loadBonuses(playerId: string): Promise<{ bonuses: E.BonusInfo[]; 
   const [b, c] = await Promise.all([
     db
       .from("bonuses")
-      .select("id, kind, status, initial, wagered, target, expires_at, converted")
+      .select("id, kind, status, initial, wagered, target, expires_at, converted, balance")
       .eq("player_id", playerId)
       .order("id", { ascending: false }),
     db.from("players").select("real_rounds, paid_wins").eq("id", playerId).single(),
@@ -235,6 +235,7 @@ async function loadBonuses(playerId: string): Promise<{ bonuses: E.BonusInfo[]; 
       wagered: Number(x.wagered),
       target: Number(x.target),
       expiresAt: x.expires_at,
+      balance: Number(x.balance ?? 0),
       converted: x.converted == null ? null : Number(x.converted),
     })),
     realRounds: Number(c.data.real_rounds ?? 0),
@@ -808,13 +809,13 @@ async function handle(body: Record<string, unknown>, caller: string) {
       if (kind === "depot" && p.cgu_version !== E.CGU_VERSION) {
         throw new HttpError(400, "Lis et accepte les conditions générales d'utilisation avant ton dépôt", "cgu_required");
       }
-      // Un retrait avant la conversion annule le bonus : le joueur doit l'avoir confirmé.
+      // Un retrait avant la conversion annule tous les bonus en cours : le joueur doit l'avoir confirmé.
       let bonusCancelled = false;
       if (kind === "retrait") {
-        const bonus = (await loadBonuses(p.id)).bonuses.find((b) => b.status === "actif");
+        const bonus = (await loadBonuses(p.id)).bonuses.find((b) => b.status === "actif"); // au moins un bonus en cours
         if (bonus) {
           if (body.cancel_bonus !== true) {
-            throw new HttpError(409, `Ce retrait annulera ton bonus en cours (${E.amountLabel(p.bonus_balance ?? 0)}). Confirme pour continuer.`, "bonus_actif");
+            throw new HttpError(409, `Ce retrait annulera tes bonus en cours (${E.amountLabel(p.bonus_balance ?? 0)}). Confirme pour continuer.`, "bonus_actif");
           }
           bonusCancelled = true;
         }

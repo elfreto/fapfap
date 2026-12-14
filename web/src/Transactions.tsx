@@ -580,7 +580,7 @@ function Retrait({ token, me, bonusActive, onDone }: { token: string; me: Me; bo
         <label className="cgu-check bonus-cancel">
           <input type="checkbox" checked={cancelBonus} onChange={(e) => setCancelBonus(e.target.checked)} />
           <span>
-            Ton bonus en cours n'est pas encore converti : ce retrait l'<b>annule</b> et ton solde bonus de{" "}
+            Tes bonus en cours ne sont pas encore convertis : ce retrait les <b>annule</b> et ton solde bonus de{" "}
             <b>{amt(me.bonus_balance ?? 0)}</b> passe à 0. Je confirme.
           </span>
         </label>
