@@ -3,7 +3,7 @@
  * ou connexion avec Google (Gmail) ou Facebook. Le pseudo est unique, sans tenir compte des majuscules.
  */
 export const PSEUDO_MIN = 3;
-export const PSEUDO_MAX = 20;
+export const PSEUDO_MAX = 15; // LeCerf, 14/12/2026 : tient sur une ligne avec les cartes en fin de manche
 export const PASSWORD_MIN = 8;
 export const PASSWORD_MAX = 72;
 
