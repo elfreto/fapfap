@@ -802,8 +802,9 @@ function AllHands({ view, name }: { view: TableView; name: (id: string) => strin
     <div className="all-hands">
       {view.table.round!.players.map((p) => (
         <div key={p.id} className={`all-hand ${p.id === res.winner ? "win" : ""}`}>
-          <div>
-            {name(p.id)} {p.id === res.winner && <span className="tag gold">Gagnant</span>}
+          <div className="all-hand-who">
+            <span className="all-hand-name">{name(p.id)}</span>
+            {p.id === res.winner && <span className="tag gold">Gagnant</span>}
           </div>
           <div className="row tight">
             {sortHand(p.dealtHand ?? []).map((c) => (

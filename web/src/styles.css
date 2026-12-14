@@ -319,7 +319,14 @@ button.card { cursor: pointer; }
 .outcome-special { margin: 0; font-weight: 800; font-size: 1.05rem; }
 .outcome .all-hands { text-align: left; font-weight: 700; }
 .outcome:has(.all-hands) { max-height: 92dvh; overflow: auto; gap: 10px; padding-top: 18px; }
-.outcome .all-hand { background: rgba(0, 0, 0, 0.08); flex-wrap: wrap; padding: 6px 8px 14px; }
+/* Pseudo (15 caractères max) et cartes sur la même ligne, comme dans l'alerte du perdant */
+.outcome .all-hand { background: rgba(0, 0, 0, 0.08); flex-wrap: nowrap; padding: 6px 6px 12px; gap: 6px; }
+.all-hand-who { display: grid; justify-items: start; gap: 3px; min-width: 0; flex: 1 1 auto; }
+.all-hand-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.outcome .all-hand-who { font-size: clamp(0.6rem, 2.8vw, 0.85rem); }
+.outcome .all-hand-who .tag { font-size: 0.85em; padding: 1px 6px; }
+.outcome .all-hand .row.tight { flex: none; gap: 2px; }
+.outcome .all-hand .card-sm { width: clamp(25px, 7.2vw, 36px); height: clamp(35px, 10vw, 50px); }
 .outcome .all-hand.win { background: rgba(255, 255, 255, 0.45); }
 .outcome .btn { padding: 11px 16px; }
 .outcome .btn.ghost { color: #000; border: 2px solid #0006; }
