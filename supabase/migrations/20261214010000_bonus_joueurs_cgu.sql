@@ -1,11 +1,17 @@
--- 14/12/2026 : bonus de premier dépôt et CGU (cahier des charges de LeCerf du 14/12/2026).
+-- 14/12/2026 : bonus (premier dépôt, activité, victoires) et CGU (cahier des charges de LeCerf du 14/12/2026).
 --
 -- * Deux soldes : players.balance = argent réel (retirable), players.bonus_balance = bonus (jouable seulement).
--- * Premier dépôt validé (>= 500) : bonus de 100 %, plafonné à 2 000, valable 15 jours à partir de la validation.
+-- * Bonus proposés, jamais crédités d'office : le joueur les accepte ou les refuse. Un seul bonus actif à la fois ;
+--   les autres restent proposés. Un bonus accepté est valable 15 jours à partir de l'acceptation.
+--   - premier dépôt validé (>= 500) : 100 % du dépôt, plafonné à 2 000 ;
+--   - activité : 100, 200, 500, 1 000 de bonus à 100, 200, 500, 1 000 manches jouées avec de l'argent réel
+--     (manche payante où une partie de la mise du joueur vient de son argent réel) ;
+--   - victoires (manches payantes gagnées) : Bronze 50 → 50, Argent 250 → 250, Or 500 → 500,
+--     Diamant 1 000 → 1 000, Platinum 2 000 → 2 000.
 -- * Une mise puise d'abord dans l'argent réel. Gain net du vainqueur réparti au prorata de l'origine de sa mise
 --   (part réelle arrondie à l'unité supérieure, en faveur du joueur). La répartition se fait ici, dans commit_table,
 --   avec les soldes verrouillés : la fonction game n'a rien à calculer (et l'ancienne version reste compatible).
--- * Wagering : chaque manche réglée ajoute la mise de la table au cumul ; à 30 × B₀ avant l'échéance,
+-- * Wagering (même règle pour tous les bonus) : chaque manche réglée ajoute la mise de la table au cumul ; à 30 × B₀ avant l'échéance,
 --   le solde bonus passe en argent réel, plafonné à 10 × B₀ (journal : reason 'bonus_converti').
 -- * Échéance dépassée ou retrait demandé avant la conversion : le solde bonus passe à 0.
 -- * CGU : version acceptée par le joueur, exigée avant un dépôt (contrôle dans la fonction game).
@@ -25,28 +31,49 @@ alter table public.ledger drop constraint if exists ledger_reason_check;
 alter table public.ledger add constraint ledger_reason_check
   check (reason in ('manche','commission','recharge','depot','retrait','retrait_rendu','bonus','bonus_converti'));
 
--- 2. Bonus de premier dépôt : un seul par joueur
-create table if not exists public.deposit_bonuses (
+-- Compteurs pour les bonus d'activité et de victoire (à partir de cette migration).
+alter table public.players add column if not exists real_rounds integer not null default 0;
+alter table public.players add column if not exists paid_wins integer not null default 0;
+
+-- 2. Bonus : un de chaque sorte par joueur, proposé puis accepté ou refusé
+create table if not exists public.bonuses (
   id bigserial primary key,
-  player_id uuid unique references public.players(id) on delete set null,
+  player_id uuid references public.players(id) on delete set null,
   player_pseudo text,
+  -- premier_depot | activite_100 … activite_1000 | victoire_bronze … victoire_platinum
+  kind text not null,
   deposit_id bigint references public.transactions(id) on delete set null,
   initial integer not null check (initial > 0),
   wagered bigint not null default 0,
   target integer not null,
-  expires_at timestamptz not null,
-  status text not null default 'actif' check (status in ('actif','converti','expire','annule')),
+  expires_at timestamptz,
+  status text not null default 'propose' check (status in ('propose','refuse','actif','converti','expire','annule')),
   converted integer,
+  accepted_at timestamptz,
   closed_at timestamptz,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  unique (player_id, kind)
 );
-create index if not exists deposit_bonuses_actifs_idx on public.deposit_bonuses (expires_at) where status = 'actif';
-alter table public.deposit_bonuses enable row level security;
+create unique index if not exists bonuses_un_actif on public.bonuses (player_id) where status = 'actif';
+create index if not exists bonuses_actifs_idx on public.bonuses (expires_at) where status = 'actif';
+alter table public.bonuses enable row level security;
+
+-- Propose un bonus (sans effet si le joueur a déjà eu ce bonus).
+create or replace function public.bonus_offer(p_player uuid, p_kind text, p_amount integer, p_deposit bigint default null) returns void
+language sql
+security invoker
+set search_path = public
+as $$
+  insert into bonuses (player_id, kind, deposit_id, initial, target)
+  values (p_player, p_kind, p_deposit, p_amount, 30 * p_amount)
+  on conflict (player_id, kind) do nothing;
+$$;
+revoke all on function public.bonus_offer(uuid, text, integer, bigint) from public, anon, authenticated;
 
 -- Mouvements du solde bonus (crédit, manches, conversion, expiration, annulation)
 create table if not exists public.bonus_ledger (
   id bigserial primary key,
-  bonus_id bigint not null references public.deposit_bonuses(id) on delete cascade,
+  bonus_id bigint not null references public.bonuses(id) on delete cascade,
   player_id uuid references public.players(id) on delete set null,
   table_id text references public.game_tables(id) on delete set null,
   round_no integer,
@@ -66,11 +93,11 @@ security invoker
 set search_path = public
 as $$
 declare
-  b deposit_bonuses;
+  b bonuses;
   v_bonus integer;
   v_conv integer := 0;
 begin
-  select * into b from deposit_bonuses where id = p_bonus and status = 'actif' for update;
+  select * into b from bonuses where id = p_bonus and status = 'actif' for update;
   if b.id is null then return 0; end if;
   select bonus_balance into v_bonus from players where id = b.player_id for update;
   v_bonus := coalesce(v_bonus, 0);
@@ -88,7 +115,7 @@ begin
   else
     raise exception 'statut_invalide' using errcode = 'P0001';
   end if;
-  update deposit_bonuses set status = p_status, converted = case when p_status = 'converti' then v_conv end, closed_at = now()
+  update bonuses set status = p_status, converted = case when p_status = 'converti' then v_conv end, closed_at = now()
    where id = b.id;
   return v_conv;
 end;
@@ -105,7 +132,7 @@ declare
   v_id bigint;
   n integer := 0;
 begin
-  for v_id in select id from deposit_bonuses where status = 'actif' and expires_at <= now() order by id loop
+  for v_id in select id from bonuses where status = 'actif' and expires_at <= now() order by id loop
     perform bonus_close(v_id, 'expire');
     n := n + 1;
   end loop;
@@ -113,6 +140,47 @@ begin
 end;
 $$;
 revoke all on function public.bonus_expire_due() from public, anon, authenticated;
+
+-- Le joueur accepte un bonus proposé : crédité tout de suite, valable 15 jours. Un seul bonus actif à la fois.
+create or replace function public.bonus_accept(p_player uuid, p_bonus bigint) returns integer
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  b bonuses;
+  v_bonus integer;
+begin
+  perform 1 from players where id = p_player for update;
+  perform bonus_expire_due();
+  select * into b from bonuses where id = p_bonus and player_id = p_player for update;
+  if b.id is null or b.status <> 'propose' then
+    raise exception 'bonus_introuvable' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from bonuses where player_id = p_player and status = 'actif') then
+    raise exception 'bonus_deja_actif' using errcode = 'P0001';
+  end if;
+  update bonuses set status = 'actif', accepted_at = now(), expires_at = now() + interval '15 days', wagered = 0 where id = b.id;
+  update players set bonus_balance = bonus_balance + b.initial where id = p_player returning bonus_balance into v_bonus;
+  insert into bonus_ledger (bonus_id, player_id, amount, reason) values (b.id, p_player, b.initial, 'credit');
+  return v_bonus;
+end;
+$$;
+revoke all on function public.bonus_accept(uuid, bigint) from public, anon, authenticated;
+
+create or replace function public.bonus_refuse(p_player uuid, p_bonus bigint) returns void
+language plpgsql
+security invoker
+set search_path = public
+as $$
+begin
+  update bonuses set status = 'refuse', closed_at = now() where id = p_bonus and player_id = p_player and status = 'propose';
+  if not found then
+    raise exception 'bonus_introuvable' using errcode = 'P0001';
+  end if;
+end;
+$$;
+revoke all on function public.bonus_refuse(uuid, bigint) from public, anon, authenticated;
 
 -- 4. Règlement d'une manche avec les deux soldes
 create or replace function public.commit_table(
@@ -141,7 +209,8 @@ declare
   v_bonus integer;
   v_r integer;
   v_b integer;
-  bon deposit_bonuses;
+  bon bonuses;
+  v_n integer;
 begin
   update game_tables
      set seats = p_seats, status = p_status, round_no = p_round_no, first_player = p_first_player,
@@ -181,12 +250,29 @@ begin
     values (p_id, p_round_no, v_player, v_r, v_b, e->>'reason');
     update players set balance = balance + v_r, bonus_balance = bonus_balance + v_b where id = v_player;
 
+    -- Bonus d'activité : manches payantes jouées avec de l'argent réel (une partie de la mise vient du réel).
+    if e->>'reason' = 'manche' and v_stake > 0 and v_r <> 0 then
+      update players set real_rounds = real_rounds + 1 where id = v_player returning real_rounds into v_n;
+      if v_n in (100, 200, 500, 1000) then
+        perform bonus_offer(v_player, 'activite_' || v_n, v_n);
+      end if;
+    end if;
+    -- Bonus de victoire : manches payantes gagnées (statuts Bronze, Argent, Or, Diamant, Platinum).
+    if e->>'reason' = 'manche' and v_stake > 0 and v_amount > 0 then
+      update players set paid_wins = paid_wins + 1 where id = v_player returning paid_wins into v_n;
+      if v_n in (50, 250, 500, 1000, 2000) then
+        perform bonus_offer(v_player,
+          'victoire_' || case v_n when 50 then 'bronze' when 250 then 'argent' when 500 then 'or' when 1000 then 'diamant' else 'platinum' end,
+          v_n);
+      end if;
+    end if;
+
     if e->>'reason' = 'manche' then
-      select * into bon from deposit_bonuses where player_id = v_player and status = 'actif' for update;
+      select * into bon from bonuses where player_id = v_player and status = 'actif' for update;
       if bon.id is not null then
         -- Mises comptées : celles des manches réglées avant l'échéance (mise de la table, gagnée ou perdue).
         if v_stake > 0 and now() < bon.expires_at then
-          update deposit_bonuses set wagered = wagered + v_stake where id = bon.id returning * into bon;
+          update bonuses set wagered = wagered + v_stake where id = bon.id returning * into bon;
         end if;
         insert into bonus_ledger (bonus_id, player_id, table_id, round_no, amount, wager, reason)
         values (bon.id, v_player, p_id, p_round_no, v_b, case when v_stake > 0 and now() < bon.expires_at then v_stake else 0 end, 'manche');
@@ -220,7 +306,7 @@ end;
 $$;
 revoke all on function public.commit_table(text,integer,uuid[],text,integer,uuid,jsonb,jsonb,jsonb,jsonb) from public, anon, authenticated;
 
--- 5. Dépôt validé : crédit, puis bonus si c'est le premier dépôt validé du joueur (>= 500).
+-- 5. Dépôt validé : crédit, puis bonus proposé si c'est le premier dépôt validé du joueur (>= 500).
 create or replace function public.close_transaction(p_id bigint, p_status text, p_player uuid default null) returns integer
 language plpgsql
 security invoker
@@ -229,8 +315,6 @@ as $$
 declare
   v_tx transactions;
   v_balance integer;
-  v_bonus integer;
-  v_bid bigint;
 begin
   if p_status not in ('validee','refusee','annulee') then
     raise exception 'statut_invalide' using errcode = 'P0001';
@@ -246,15 +330,9 @@ begin
     insert into ledger (player_id, amount, reason) values (v_tx.player_id, v_tx.amount, 'depot');
     if v_tx.player_id is not null
        and v_tx.amount >= 500
-       and not exists (select 1 from deposit_bonuses where player_id = v_tx.player_id)
        and not exists (select 1 from transactions where player_id = v_tx.player_id and kind = 'depot' and status = 'validee' and id <> v_tx.id)
     then
-      v_bonus := least(v_tx.amount, 2000);
-      insert into deposit_bonuses (player_id, deposit_id, initial, target, expires_at)
-      values (v_tx.player_id, v_tx.id, v_bonus, 30 * v_bonus, now() + interval '15 days')
-      returning id into v_bid;
-      update players set bonus_balance = bonus_balance + v_bonus where id = v_tx.player_id;
-      insert into bonus_ledger (bonus_id, player_id, amount, reason) values (v_bid, v_tx.player_id, v_bonus, 'credit');
+      perform bonus_offer(v_tx.player_id, 'premier_depot', least(v_tx.amount, 2000), v_tx.id);
     end if;
   elsif v_tx.kind = 'retrait' and p_status <> 'validee' then
     update players set balance = balance + v_tx.amount where id = v_tx.player_id returning balance into v_balance;
@@ -267,7 +345,8 @@ end;
 $$;
 revoke all on function public.close_transaction(bigint, text, uuid) from public, anon, authenticated;
 
--- 6. Un retrait demandé pendant un bonus actif annule le bonus (le joueur l'a confirmé à l'écran).
+-- 6. Un retrait demandé pendant un bonus actif annule ce bonus (le joueur l'a confirmé à l'écran).
+--    Les bonus seulement proposés restent proposés.
 create or replace function public.request_transaction(
   p_player uuid, p_kind text, p_method text, p_amount integer, p_reference text, p_account text, p_max_pending integer,
   p_fee integer default 0
@@ -302,7 +381,7 @@ begin
       raise exception 'solde_insuffisant' using errcode = 'P0001';
     end if;
     insert into ledger (player_id, amount, reason) values (p_player, -v_total, 'retrait');
-    select id into v_bid from deposit_bonuses where player_id = p_player and status = 'actif';
+    select id into v_bid from bonuses where player_id = p_player and status = 'actif';
     if v_bid is not null then
       perform bonus_close(v_bid, 'annule');
     end if;
@@ -339,7 +418,7 @@ as $$
 $$;
 revoke all on function public.player_stats(uuid) from public, anon, authenticated;
 
--- 8. Compte supprimé : le bonus garde le pseudo (comptabilité).
+-- 8. Compte supprimé : les bonus gardent le pseudo (comptabilité).
 create or replace function public.delete_player(p_player uuid, p_by uuid default null) returns jsonb
 language plpgsql
 security invoker
@@ -370,8 +449,8 @@ begin
     raise exception 'demandes_en_attente' using errcode = 'P0001';
   end if;
   update transactions set player_pseudo = v.pseudo where player_id = p_player;
-  update deposit_bonuses set player_pseudo = v.pseudo where player_id = p_player;
-  perform bonus_close(id, 'annule') from deposit_bonuses where player_id = p_player and status = 'actif';
+  update bonuses set player_pseudo = v.pseudo where player_id = p_player;
+  perform bonus_close(id, 'annule') from bonuses where player_id = p_player and status = 'actif';
   insert into account_deletions (player_id, pseudo, balance, deleted_by) values (v.id, v.pseudo, v.balance, p_by);
   delete from players where id = p_player;
   return jsonb_build_object('pseudo', v.pseudo, 'balance', v.balance, 'avatar', v.avatar, 'auth_user_id', v.auth_user_id);
@@ -379,17 +458,21 @@ end;
 $$;
 revoke all on function public.delete_player(uuid, uuid) from public, anon, authenticated;
 
--- 9. Bilan : totaux du bonus de premier dépôt.
+-- 9. Bilan : totaux des bonus (tous types).
+--   credite = bonus acceptés ; propose = en attente de réponse ; refuse = refusés ;
 --   joue = bonus misé qui a fini en argent réel chez d'autres joueurs ou en commission
 --          (somme des variations réelles des manches + commissions ; 0 sans bonus) ;
 --   converti = bonus passé en argent réel par le wagering.
-create or replace view public.caisses_bonus_depot with (security_invoker = true) as
+drop view if exists public.caisses_bonus_depot;
+create or replace view public.caisses_bonus_joueurs with (security_invoker = true) as
 select
-  (select coalesce(sum(initial), 0) from deposit_bonuses) as credite,
-  (select count(*) from deposit_bonuses) as nombre,
+  (select coalesce(sum(initial), 0) from bonuses where accepted_at is not null) as credite,
+  (select count(*) from bonuses where accepted_at is not null) as nombre,
+  (select coalesce(sum(initial), 0) from bonuses where status = 'propose') as propose,
+  (select coalesce(sum(initial), 0) from bonuses where status = 'refuse') as refuse,
   (select coalesce(sum(bonus_balance), 0) from players) as en_cours,
   (select coalesce(sum(amount), 0) from ledger where reason = 'bonus_converti') as converti,
   (select coalesce(sum(amount), 0) from ledger where reason in ('manche', 'commission')) as joue,
   (select coalesce(-sum(amount), 0) from bonus_ledger where reason = 'expiration') as expire,
   (select coalesce(-sum(amount), 0) from bonus_ledger where reason = 'annulation') as annule;
-revoke all on public.caisses_bonus_depot from anon, authenticated;
+revoke all on public.caisses_bonus_joueurs from anon, authenticated;

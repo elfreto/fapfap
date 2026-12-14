@@ -13,6 +13,7 @@
   main { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
   h1 { color: #e0262f; font-size: 1.8rem; margin-bottom: 4px; }
   h2 { color: #ff4d55; font-size: 1.2rem; margin-top: 32px; scroll-margin-top: 16px; }
+  h3 { color: #ff8a90; font-size: 1rem; margin: 20px 0 4px; }
   a { color: #ff6b72; }
   .muted { color: #999; font-size: .9rem; }
   table { border-collapse: collapse; width: 100%; font-size: .92rem; margin: 8px 0; }
@@ -41,7 +42,7 @@
       <li><a href="#depots">Dépôts</a></li>
       <li><a href="#retraits">Retraits</a></li>
       <li><a href="#commission">Commission</a></li>
-      <li><a href="#bonus">Bonus de premier dépôt</a></li>
+      <li><a href="#bonus">Bonus</a></li>
       <li><a href="#interdits">Comportements interdits</a></li>
       <li><a href="#responsable">Jeu responsable</a></li>
       <li><a href="#suppression">Fermeture du compte</a></li>
@@ -107,17 +108,40 @@
   <h2 id="commission">7. Commission</h2>
   <p>La plateforme prélève une commission de <strong>8 % sur le gain brut</strong> du vainqueur de chaque manche (ce qu'il reçoit de ses adversaires), arrondie au Ꞙ inférieur. Elle ne porte jamais sur la mise rendue au vainqueur. Une manche perdue ou gratuite ne donne lieu à aucune commission.</p>
 
-  <h2 id="bonus">8. Bonus de premier dépôt</h2>
+  <h2 id="bonus">8. Bonus</h2>
+  <h3>8.1 Bonus proposés</h3>
+  <table>
+    <tr><th>Bonus</th><th>Condition</th><th>Montant</th></tr>
+    <tr><td>Premier dépôt</td><td>Premier dépôt validé d'au moins 500 Ꞙ</td><td>100 % du dépôt, au plus 2 000 Ꞙ</td></tr>
+    <tr><td>Bonus 100</td><td>100 manches jouées avec de l'argent réel</td><td>100 Ꞙ</td></tr>
+    <tr><td>Bonus 200</td><td>200 manches jouées avec de l'argent réel</td><td>200 Ꞙ</td></tr>
+    <tr><td>Bonus 500</td><td>500 manches jouées avec de l'argent réel</td><td>500 Ꞙ</td></tr>
+    <tr><td>Bonus 1 000</td><td>1 000 manches jouées avec de l'argent réel</td><td>1 000 Ꞙ</td></tr>
+    <tr><td>Statut Bronze</td><td>50 victoires</td><td>50 Ꞙ</td></tr>
+    <tr><td>Statut Argent</td><td>250 victoires</td><td>250 Ꞙ</td></tr>
+    <tr><td>Statut Or</td><td>500 victoires</td><td>500 Ꞙ</td></tr>
+    <tr><td>Statut Diamant</td><td>1 000 victoires</td><td>1 000 Ꞙ</td></tr>
+    <tr><td>Statut Platinum</td><td>2 000 victoires</td><td>2 000 Ꞙ</td></tr>
+  </table>
   <ul>
-    <li><strong>Montant</strong> : ton premier dépôt validé, s'il est d'au moins 500 Ꞙ, donne un bonus de <strong>100 %</strong> de ce dépôt, plafonné à <strong>2 000 Ꞙ</strong>. Exemples : dépôt de 1 000 → bonus 1 000 ; dépôt de 2 500 → bonus 2 000.</li>
-    <li><strong>Un seul bonus par personne</strong> (un compte, une identité, un moyen de paiement). Seul le premier dépôt validé compte : les dépôts suivants ne donnent pas de bonus.</li>
-    <li>Le bonus est crédité dès la validation du dépôt et reste valable <strong>15 jours</strong> (360 heures) à partir de ce moment. Un avertissement s'affiche 48 h puis 24 h avant l'échéance dans ton Profil et sur la page Transactions.</li>
-    <li><strong>Utilisation</strong> : chaque mise puise d'abord dans ton argent réel, puis dans ton bonus. Quand tu gagnes, ta mise retourne à sa caisse d'origine et ton gain net est réparti dans la même proportion que ta mise (la part réelle est arrondie au Ꞙ supérieur, en ta faveur). La part de gain issue du bonus reste en bonus.</li>
-    <li><strong>Conversion</strong> : quand le cumul de tes mises depuis la validation du bonus atteint <strong>30 fois le bonus initial</strong> avant l'échéance, ton solde bonus passe en argent réel, dans la limite de <strong>10 fois le bonus initial</strong> (l'excédent est annulé). Chaque manche réglée compte pour la mise de la table, qu'elle soit gagnée ou perdue ; les parties gratuites ne comptent pas.</li>
+    <li>Une <strong>manche jouée avec de l'argent réel</strong> est une manche payante (pas une partie gratuite) dont une partie au moins de ta mise vient de ton argent réel. Une <strong>victoire</strong> est une manche payante gagnée. Les compteurs démarrent à la mise en service de ces bonus.</li>
+    <li>Chaque bonus ne peut être obtenu qu'une fois par personne (un compte, une identité, un moyen de paiement). Seul le premier dépôt validé ouvre le bonus de premier dépôt.</li>
+    <li>Le statut de victoire atteint (Bronze, Argent, Or, Diamant, Platinum) reste acquis et s'affiche dans ton Profil.</li>
+  </ul>
+  <h3>8.2 Accepter ou refuser</h3>
+  <ul>
+    <li>Un bonus n'est <strong>jamais crédité d'office</strong> : il t'est proposé dans Transactions et dans ton Profil, et tu l'acceptes ou le refuses. Un refus est définitif.</li>
+    <li><strong>Un seul bonus en cours à la fois</strong> : un bonus proposé pendant qu'un autre est en cours attend que ce dernier soit converti, expiré ou annulé.</li>
+    <li>Un bonus accepté est crédité tout de suite sur ton solde bonus et reste valable <strong>15 jours</strong> (360 heures) à partir de l'acceptation. Un avertissement s'affiche 48 h puis 24 h avant l'échéance dans ton Profil et sur la page Transactions.</li>
+  </ul>
+  <h3>8.3 Règles communes à tous les bonus</h3>
+  <ul>
+    <li><strong>Utilisation</strong> : le bonus se joue mais ne se retire pas. Chaque mise puise d'abord dans ton argent réel, puis dans ton bonus. Quand tu gagnes, ta mise retourne à sa caisse d'origine et ton gain net est réparti dans la même proportion que ta mise (la part réelle est arrondie au Ꞙ supérieur, en ta faveur). La part de gain issue du bonus reste en bonus.</li>
+    <li><strong>Conversion</strong> : quand le cumul de tes mises depuis l'acceptation atteint <strong>30 fois le bonus initial</strong> avant l'échéance, ton solde bonus passe en argent réel, dans la limite de <strong>10 fois le bonus initial</strong> (l'excédent est annulé). Chaque manche réglée compte pour la mise de la table, qu'elle soit gagnée ou perdue ; les parties gratuites ne comptent pas.</li>
     <li><strong>Expiration</strong> : si l'objectif n'est pas atteint au bout de 15 jours, le solde bonus passe à 0, gains accumulés en bonus compris. Ton argent réel n'est jamais touché. Une manche en cours à l'échéance est réglée d'abord.</li>
-    <li><strong>Annulation</strong> : une demande de retrait avant la conversion annule le bonus (solde bonus à 0). La suppression du compte l'annule aussi.</li>
-    <li>En cas d'abus (comptes multiples, entente entre joueurs pour faire passer le bonus en argent réel, moyen de paiement d'un tiers), l'organisateur peut annuler le bonus et les gains qui en sont issus.</li>
-    <li>L'organisateur peut modifier ou arrêter l'offre pour les dépôts futurs ; un bonus déjà crédité garde les conditions en vigueur au moment de son attribution.</li>
+    <li><strong>Annulation</strong> : une demande de retrait avant la conversion annule le bonus en cours (solde bonus à 0) ; les bonus seulement proposés restent proposés. La suppression du compte annule aussi le bonus en cours.</li>
+    <li>En cas d'abus (comptes multiples, entente entre joueurs pour gagner des victoires ou faire passer un bonus en argent réel, moyen de paiement d'un tiers), l'organisateur peut annuler les bonus et les gains qui en sont issus.</li>
+    <li>L'organisateur peut modifier ou arrêter une offre pour l'avenir ; un bonus déjà accepté garde les conditions en vigueur au moment de son acceptation.</li>
   </ul>
 
   <h2 id="interdits">9. Comportements interdits</h2>
@@ -137,7 +161,7 @@
   </ul>
 
   <h2 id="suppression">11. Fermeture du compte</h2>
-  <p>Tu peux supprimer ton compte depuis <strong>Profil › Supprimer mon compte</strong> (voir la <a href="/confidentialite#suppression">politique de confidentialité</a>). La suppression est irréversible : <strong>retire d'abord ton argent réel</strong>, car le solde restant et le bonus éventuel sont perdus. Elle n'est pas possible pendant une manche, à une table ou avec une demande en attente. L'historique des transactions est conservé pour la comptabilité.</p>
+  <p>Tu peux supprimer ton compte depuis <strong>Profil › Supprimer mon compte</strong> (voir la <a href="/confidentialite#suppression">politique de confidentialité</a>). La suppression est irréversible : <strong>retire d'abord ton argent réel</strong>, car le solde restant, le bonus en cours et les bonus proposés sont perdus. Elle n'est pas possible pendant une manche, à une table ou avec une demande en attente. L'historique des transactions est conservé pour la comptabilité.</p>
 
   <h2 id="responsabilite">12. Responsabilité et incidents</h2>
   <ul>

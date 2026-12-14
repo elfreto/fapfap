@@ -34,6 +34,8 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showRules, setShowRules] = useState(false);
+  /** Bonus proposés au joueur, en attente de sa réponse (bandeau de l'accueil). */
+  const [bonusOffers, setBonusOffers] = useState(0);
   const [page, setPage] = useState<Page>(pageFromUrl);
   /** Invitation à une table privée : le Salon demande son mot de passe. */
   const [askCode, setAskCode] = useState<string | null>(null);
@@ -80,8 +82,9 @@ export function App() {
   useEffect(() => {
     if (!token) return;
     run(async () => {
-      const { me } = await call<{ me: Me }>("me", { token });
+      const { me, bonuses } = await call<{ me: Me; bonuses?: Array<{ status: string }> }>("me", { token });
       setMe(me);
+      setBonusOffers((bonuses ?? []).filter((b) => b.status === "propose").length);
       const code = inviteCode() ?? me.table_id ?? null;
       if (code) {
         try {
@@ -98,6 +101,14 @@ export function App() {
       }
     });
   }, [token, run]);
+
+  // Retour à l'accueil : bonus encore à accepter (le joueur a pu répondre depuis Transactions ou Profil).
+  useEffect(() => {
+    if (!token || page !== "home") return;
+    call<{ bonuses?: Array<{ status: string }> }>("me", { token })
+      .then((r) => setBonusOffers((r.bonuses ?? []).filter((b) => b.status === "propose").length))
+      .catch(() => undefined);
+  }, [token, page]);
 
   // Statut « en ligne » vu par l'administrateur : un signe de vie par minute hors table
   // (à table, les relectures régulières suffisent), seulement quand la page est visible.
@@ -245,7 +256,7 @@ export function App() {
 
   return (
     <>
-      <HomePage me={me} onPage={openPage} onRules={() => openPage("regles")} />
+      <HomePage me={me} onPage={openPage} onRules={() => openPage("regles")} bonusOffers={bonusOffers} onBonuses={() => openPage("transactions")} />
       {error && <p className="error page-error">{error}</p>}
     </>
   );

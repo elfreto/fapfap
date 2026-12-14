@@ -376,7 +376,7 @@ function lastSeen(iso: string | null, now: number): string {
 type PlayerAction = { kind: "bonus"; amount: number } | { kind: "delete" } | { kind: "admin"; on: boolean };
 
 /**
- * Onglet Joueurs : tous les utilisateurs, en ligne ou hors ligne, avec les bonus de 100 et 200 Ꞙ,
+ * Onglet Joueurs : tous les utilisateurs, en ligne ou hors ligne, avec le bonus de 100 Ꞙ (bouton +200 retiré le 14/12/2026),
  * la suppression d'un compte (jamais un admin) et, pour l'administrateur principal, la nomination des admins.
  */
 function Players({
@@ -546,9 +546,6 @@ function Players({
                   <div className="adm-pactions">
                     <button type="button" className="adm-bonus" onClick={() => setConfirm({ id: p.id, action: { kind: "bonus", amount: 100 } })}>
                       Bonus +100
-                    </button>
-                    <button type="button" className="adm-bonus" onClick={() => setConfirm({ id: p.id, action: { kind: "bonus", amount: 200 } })}>
-                      Bonus +200
                     </button>
                     <button type="button" className="tx-back-btn" onClick={() => onHistory(p.id, p.pseudo)}>
                       Historique
@@ -730,7 +727,7 @@ function TotalsTable({ title, rows }: { title: string; rows: [string, number][] 
 }
 
 /**
- * Onglet Bilan (montants en Ꞙ) : Orange Money, Mobile Money, Total, Commission, Bonus de premier dépôt et Solde.
+ * Onglet Bilan (montants en Ꞙ) : Orange Money, Mobile Money, Total, Commission, Bonus joueurs et Solde.
  * Seuls les dépôts et retraits validés comptent.
  */
 function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved: number }) {
@@ -784,15 +781,17 @@ function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved
         title="Commission"
         rows={[
           ["Commissions", totals.commissions],
-          ["Bonus 1er dépôt payé", bonusPaye],
+          ["Bonus joueurs payés", bonusPaye],
           ["Commission nette", commissionNette],
         ]}
       />
       {d && (
         <TotalsTable
-          title={`Bonus 1er dépôt (${fmt(d.count)} joueur${d.count > 1 ? "s" : ""})`}
+          title={`Bonus joueurs (${fmt(d.count)} accepté${d.count > 1 ? "s" : ""})`}
           rows={[
-            ["Crédités", d.credited],
+            ["Proposés en attente", d.offered],
+            ["Refusés", d.refused],
+            ["Acceptés", d.credited],
             ["En cours", d.active],
             ["Convertis", d.converted],
             ["Joués (passés en réel)", d.played],
@@ -805,7 +804,7 @@ function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved
         title="Solde"
         rows={[
           ["Marge nette", marge],
-          // = départ + bonus + dépôts - retraits - commissions + bonus 1er dépôt payé : l'argent réel des joueurs.
+          // = départ + bonus + dépôts - retraits - commissions + bonus joueurs payés : l'argent réel des joueurs.
           ["Solde des joueurs", disponible - marge],
         ]}
       />

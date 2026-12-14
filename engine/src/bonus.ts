@@ -1,7 +1,12 @@
 /**
- * Bonus de premier dépôt (cahier des charges de LeCerf du 14/12/2026).
+ * Bonus joueurs (cahier des charges de LeCerf du 14/12/2026, puis bonus d'activité et de victoire le même jour).
  *
- * - Le premier dépôt validé d'au moins 500 Ꞙ donne un bonus de 100 %, plafonné à 2 000 Ꞙ (B₀), valable 15 jours.
+ * - Bonus proposés, jamais crédités d'office : le joueur accepte ou refuse. Un seul bonus actif à la fois,
+ *   valable 15 jours à partir de l'acceptation. Mêmes règles de conversion, d'expiration et de retrait pour tous.
+ * - Premier dépôt validé d'au moins 500 Ꞙ : bonus de 100 %, plafonné à 2 000 Ꞙ (B₀).
+ * - Activité : 100, 200, 500, 1 000 Ꞙ à 100, 200, 500, 1 000 manches jouées avec de l'argent réel.
+ * - Victoires (manches payantes gagnées) : statuts Bronze (50), Argent (250), Or (500), Diamant (1 000),
+ *   Platinum (2 000), chacun avec un bonus égal au nombre de victoires.
  * - Deux soldes : argent réel (retirable) et bonus (jouable seulement). Une mise puise d'abord dans l'argent réel.
  * - Gain d'une manche : la mise est rendue à sa caisse d'origine, le gain net (après commission de 8 %)
  *   est réparti au prorata de l'origine de la mise ; la part bonus reste en bonus, sans plafond.
@@ -20,14 +25,60 @@ export const BONUS_CONVERSION_CAP_MULTIPLIER = 10;
 /** Le joueur est prévenu 48 h puis 24 h avant l'échéance. */
 export const BONUS_WARNING_HOURS = [48, 24] as const;
 
-export type BonusStatus = "actif" | "converti" | "expire" | "annule";
+export type BonusStatus = "propose" | "refuse" | "actif" | "converti" | "expire" | "annule";
 
 export const BONUS_STATUS_LABELS: Record<BonusStatus, string> = {
+  propose: "À accepter",
+  refuse: "Refusé",
   actif: "En cours",
   converti: "Converti en argent réel",
   expire: "Expiré",
   annule: "Annulé (retrait demandé)",
 };
+
+/** Bonus d'activité : seuil de manches jouées avec de l'argent réel = montant du bonus. */
+export const ACTIVITY_BONUSES = [100, 200, 500, 1000] as const;
+
+/** Statuts de victoire : seuil de victoires = montant du bonus. */
+export const WIN_STATUSES = [
+  { id: "bronze", label: "Bronze", wins: 50 },
+  { id: "argent", label: "Argent", wins: 250 },
+  { id: "or", label: "Or", wins: 500 },
+  { id: "diamant", label: "Diamant", wins: 1000 },
+  { id: "platinum", label: "Platinum", wins: 2000 },
+] as const;
+
+export type WinStatus = (typeof WIN_STATUSES)[number];
+
+/** Statut atteint (null avant 50 victoires) et prochain palier. */
+export function winStatus(wins: number): { current: WinStatus | null; next: WinStatus | null } {
+  let current: WinStatus | null = null;
+  for (const s of WIN_STATUSES) if (wins >= s.wins) current = s;
+  const next = WIN_STATUSES.find((s) => wins < s.wins) ?? null;
+  return { current, next };
+}
+
+/** Libellé d'un bonus à partir de sa sorte (premier_depot, activite_100, victoire_bronze…). */
+export function bonusKindLabel(kind: string): string {
+  if (kind === "premier_depot") return "Bonus de premier dépôt";
+  const a = /^activite_(\d+)$/.exec(kind);
+  if (a) return `Bonus ${Number(a[1]).toLocaleString("fr-FR")} manches`;
+  const w = /^victoire_(\w+)$/.exec(kind);
+  const st = w ? WIN_STATUSES.find((s) => s.id === w[1]) : undefined;
+  if (st) return `Statut ${st.label}`;
+  return "Bonus";
+}
+
+/** Pourquoi le bonus a été proposé. */
+export function bonusKindReason(kind: string): string {
+  if (kind === "premier_depot") return "pour ton premier dépôt";
+  const a = /^activite_(\d+)$/.exec(kind);
+  if (a) return `pour ${Number(a[1]).toLocaleString("fr-FR")} manches jouées avec de l'argent réel`;
+  const w = /^victoire_(\w+)$/.exec(kind);
+  const st = w ? WIN_STATUSES.find((s) => s.id === w[1]) : undefined;
+  if (st) return `pour tes ${st.wins.toLocaleString("fr-FR")} victoires`;
+  return "";
+}
 
 /** Bonus initial B₀ pour un premier dépôt. */
 export function firstDepositBonus(deposit: number): number {
@@ -95,6 +146,8 @@ export function splitRound(
 }
 
 export interface BonusInfo {
+  id: number;
+  kind: string;
   status: BonusStatus;
   /** Bonus initial B₀. */
   initial: number;
@@ -102,7 +155,8 @@ export interface BonusInfo {
   wagered: number;
   /** Objectif : 30 × B₀. */
   target: number;
-  expiresAt: string;
+  /** Échéance (null tant que le bonus n'est pas accepté). */
+  expiresAt: string | null;
   /** Montant passé en argent réel à la conversion. */
   converted?: number | null;
 }
@@ -122,7 +176,7 @@ export function timeLeftLabel(expiresAt: string, now = new Date()): string {
 
 /** Avertissement 48 h puis 24 h avant l'échéance (null sinon). */
 export function bonusWarning(info: Pick<BonusInfo, "status" | "expiresAt">, now = new Date()): string | null {
-  if (info.status !== "actif") return null;
+  if (info.status !== "actif" || !info.expiresAt) return null;
   const h = hoursLeft(info.expiresAt, now);
   if (h <= 0 || h > BONUS_WARNING_HOURS[0]) return null;
   return h <= BONUS_WARNING_HOURS[1]

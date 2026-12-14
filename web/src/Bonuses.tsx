@@ -1,0 +1,237 @@
+import { useState } from "react";
+import {
+  ACTIVITY_BONUSES,
+  BONUS_CAP,
+  BONUS_MIN_DEPOSIT,
+  BONUS_STATUS_LABELS,
+  type BonusInfo,
+  UNIT,
+  WIN_STATUSES,
+  bonusKindLabel,
+  bonusKindReason,
+  bonusWarning,
+  timeLeftLabel,
+  winStatus,
+} from "@fapfap/engine";
+import { type BonusMove, type BonusesData, type Me, call } from "./api.ts";
+
+const fmt = (n: number) => n.toLocaleString("fr-FR");
+const amt = (n: number) => `${fmt(n)} ${UNIT}`;
+const dateFmt = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+const MOVE_LABELS: Record<BonusMove["reason"], string> = {
+  credit: "Bonus accepté",
+  manche: "Manche",
+  conversion: "Conversion en argent réel",
+  expiration: "Bonus expiré",
+  annulation: "Bonus annulé (retrait)",
+};
+
+/** Le joueur n'a encore jamais eu de bonus de premier dépôt. */
+export function firstDepositOpen(data: BonusesData | null | undefined): boolean {
+  return !!data && !data.bonuses.some((b) => b.kind === "premier_depot");
+}
+
+/** Statut de victoire (Bronze → Platinum) et progression vers le suivant. */
+export function WinStatusLine({ wins }: { wins: number }) {
+  const { current, next } = winStatus(wins);
+  return (
+    <div className="win-status">
+      <span className={`win-badge ${current?.id ?? "aucun"}`}>{current ? current.label : "Sans statut"}</span>
+      <span className="muted small">
+        {fmt(wins)} victoire{wins > 1 ? "s" : ""}
+        {next ? ` · ${next.label} à ${fmt(next.wins)} (+${amt(next.wins)} de bonus)` : " · statut maximum"}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Bonus du joueur : bonus à accepter ou refuser, bonus en cours (jauge des mises, temps restant),
+ * bonus passés, paliers à venir et mouvements du solde bonus.
+ */
+export function BonusSection({
+  token,
+  me,
+  data,
+  moves = [],
+  onChange,
+}: {
+  token: string;
+  me: Me;
+  data: BonusesData | null | undefined;
+  moves?: BonusMove[];
+  onChange: (me: Me, data: BonusesData) => void;
+}) {
+  const [busy, setBusy] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [refusing, setRefusing] = useState<number | null>(null);
+  if (!data) return null;
+  const offers = data.bonuses.filter((b) => b.status === "propose");
+  const active = data.bonuses.find((b) => b.status === "actif") ?? null;
+  const past = data.bonuses.filter((b) => b.status !== "propose" && b.status !== "actif");
+
+  async function answer(b: BonusInfo, action: "bonus_accept" | "bonus_refuse") {
+    setBusy(b.id);
+    setError(null);
+    try {
+      const r = await call<{ me: Me } & BonusesData>(action, { token, id: b.id });
+      onChange(r.me, { bonuses: r.bonuses, realRounds: r.realRounds, paidWins: r.paidWins });
+      setRefusing(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const nextActivity = ACTIVITY_BONUSES.find((n) => data.realRounds < n);
+  const nextWin = WIN_STATUSES.find((s) => data.paidWins < s.wins);
+
+  return (
+    <section className="tx-card bonus-card">
+      <h2>Bonus</h2>
+      {error && <p className="error">{error}</p>}
+
+      {offers.map((b) => (
+        <div key={b.id} className="bonus-offer-item">
+          <div className="bonus-head">
+            <b>{bonusKindLabel(b.kind)}</b>
+            <span className="tx-status bonus-propose">{amt(b.initial)}</span>
+          </div>
+          <p className="tx-hint">
+            {amt(b.initial)} de bonus {bonusKindReason(b.kind)}. Valable 15 jours après acceptation ; à {fmt(b.target)} de mises il passe en argent réel. Un
+            retrait avant l'annule.
+          </p>
+          {refusing === b.id ? (
+            <div className="bonus-buttons">
+              <button type="button" className="btn danger" disabled={busy !== null} onClick={() => void answer(b, "bonus_refuse")}>
+                Refuser définitivement
+              </button>
+              <button type="button" className="btn ghost" onClick={() => setRefusing(null)}>
+                Annuler
+              </button>
+            </div>
+          ) : (
+            <div className="bonus-buttons">
+              <button type="button" className="btn primary" disabled={busy !== null || !!active} onClick={() => void answer(b, "bonus_accept")}>
+                Accepter
+              </button>
+              <button type="button" className="btn ghost" disabled={busy !== null} onClick={() => setRefusing(b.id)}>
+                Refuser
+              </button>
+            </div>
+          )}
+          {active && <p className="tx-hint">Un seul bonus à la fois : tu pourras l'accepter quand ton bonus en cours sera converti ou terminé.</p>}
+        </div>
+      ))}
+
+      {active && <ActiveBonus me={me} bonus={active} />}
+
+      {!active && offers.length === 0 && (
+        <p className="tx-hint">
+          {firstDepositOpen(data) ? (
+            <>
+              Ton premier dépôt (dès {amt(BONUS_MIN_DEPOSIT)}) donne droit à un bonus de <b>100 %</b>, jusqu'à <b>{amt(BONUS_CAP)}</b>.{" "}
+            </>
+          ) : (
+            "Aucun bonus en cours. "
+          )}
+          Le bonus se joue mais ne se retire pas.
+        </p>
+      )}
+
+      <ul className="bonus-next">
+        {nextActivity && (
+          <li>
+            Manches jouées avec de l'argent réel : <b>{fmt(data.realRounds)}</b> / {fmt(nextActivity)} → +{amt(nextActivity)}
+          </li>
+        )}
+        <li>
+          <WinStatusLine wins={data.paidWins} />
+        </li>
+        {!nextWin && <li className="muted small">Tous les statuts de victoire sont atteints.</li>}
+      </ul>
+
+      {past.length > 0 && (
+        <details className="bonus-moves">
+          <summary>Bonus passés</summary>
+          <ul className="tx-list">
+            {past.map((b) => (
+              <li key={b.id}>
+                <div className="tx-main">
+                  <b>{bonusKindLabel(b.kind)}</b>
+                  <span className="tx-ref">
+                    {amt(b.initial)}
+                    {b.status === "converti" ? ` · ${amt(b.converted ?? 0)} passés en argent réel` : ""}
+                  </span>
+                </div>
+                <span className={`tx-status bonus-${b.status}`}>{BONUS_STATUS_LABELS[b.status]}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
+      {moves.length > 0 && (
+        <details className="bonus-moves">
+          <summary>Mouvements du solde bonus</summary>
+          <ul className="tx-list">
+            {moves.map((m) => (
+              <li key={m.id}>
+                <div className="tx-main">
+                  <b>
+                    {MOVE_LABELS[m.reason]}
+                    {m.reason === "manche" && m.round_no ? ` n°${m.round_no}` : ""}
+                  </b>
+                  <span className="tx-date">{dateFmt.format(new Date(m.created_at)).replace(",", "")}</span>
+                  {m.wager > 0 && <span className="tx-ref">Mise comptée : {fmt(m.wager)}</span>}
+                </div>
+                <span className={`tx-amt ${m.amount > 0 ? "up" : m.amount < 0 ? "down" : "zero"}`}>
+                  {m.amount > 0 ? "+" : ""}
+                  {fmt(m.amount)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <p className="tx-hint">
+        <a href="/cgu#bonus" target="_blank" rel="noopener">
+          Conditions des bonus
+        </a>
+      </p>
+    </section>
+  );
+}
+
+function ActiveBonus({ me, bonus }: { me: Me; bonus: BonusInfo }) {
+  const pct = Math.min(100, Math.floor((bonus.wagered / Math.max(bonus.target, 1)) * 100));
+  const warning = bonusWarning(bonus);
+  return (
+    <div className="bonus-active">
+      <div className="bonus-head">
+        <b>{bonusKindLabel(bonus.kind)}</b>
+        <span className="tx-status bonus-actif">{BONUS_STATUS_LABELS.actif}</span>
+      </div>
+      <div className="tx-row">
+        <span>Solde bonus</span>
+        <b>{amt(me.bonus_balance ?? 0)}</b>
+      </div>
+      <div className="bonus-gauge" role="progressbar" aria-valuemin={0} aria-valuemax={bonus.target} aria-valuenow={bonus.wagered} aria-label="Mises cumulées">
+        <span style={{ width: `${pct}%` }} />
+      </div>
+      <div className="tx-row small">
+        <span>
+          Mises : {fmt(bonus.wagered)} / {fmt(bonus.target)}
+        </span>
+        {bonus.expiresAt && <span>Reste {timeLeftLabel(bonus.expiresAt)}</span>}
+      </div>
+      {warning && <p className="bonus-warn">{warning}</p>}
+      <p className="tx-hint">
+        Bonus de {amt(bonus.initial)}. À {fmt(bonus.target)} de mises, ton solde bonus passe en argent réel (au plus {amt(bonus.initial * 10)}). Un retrait
+        avant annule le bonus.
+      </p>
+    </div>
+  );
+}

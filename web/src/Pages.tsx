@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { STAKES, STARTING_CREDITS, TABLE_PASSWORD_MAX, UNIT, bonusWarning, checkTablePassword, isFreeStake, playable, requiredBalance, type BonusInfo } from "@fapfap/engine";
-import { ApiError, type LobbyTable, type Me, type ProfileData, call } from "./api.ts";
+import { STAKES, STARTING_CREDITS, TABLE_PASSWORD_MAX, UNIT, checkTablePassword, isFreeStake, playable, requiredBalance } from "@fapfap/engine";
+import { ApiError, type BonusesData, type LobbyTable, type Me, type ProfileData, call } from "./api.ts";
+import { BonusSection, WinStatusLine } from "./Bonuses.tsx";
 import { Avatar, type AvatarChoice, AvatarPicker } from "./Avatar.tsx";
 import { ChangePassword, SetPassword } from "./Login.tsx";
 
@@ -100,7 +101,7 @@ function SuitBadge({ suit, label }: { suit: SuitId; label: string }) {
  * koubi en bas, tchaka à droite), le joueur et son solde, les boutons Jouer et Règle du jeu, puis le Korat.
  * Palette noir, rouge, sombre et brillant.
  */
-export function HomePage(props: { me: Me; onPage: (p: MainPage) => void; onRules: () => void }) {
+export function HomePage(props: { me: Me; onPage: (p: MainPage) => void; onRules: () => void; bonusOffers?: number; onBonuses?: () => void }) {
   const { me } = props;
   return (
     <main className="screen page-screen home-screen">
@@ -125,6 +126,12 @@ export function HomePage(props: { me: Me; onPage: (p: MainPage) => void; onRules
             {(me.bonus_balance ?? 0) > 0 && <small className="home-bonus">+ {amt(me.bonus_balance ?? 0)} bonus</small>}
           </span>
         </button>
+
+        {(props.bonusOffers ?? 0) > 0 && (
+          <button type="button" className="home-offer" onClick={props.onBonuses}>
+            🎁 {props.bonusOffers === 1 ? "Un bonus t'attend : accepte-le ou refuse-le" : `${props.bonusOffers} bonus t'attendent : accepte-les ou refuse-les`}
+          </button>
+        )}
 
         <div className="home-actions">
           <button type="button" className="home-btn home-btn-play" onClick={() => props.onPage("salon")}>
@@ -574,17 +581,17 @@ export function ProfilePage(props: {
 }) {
   const { token, me, onMe } = props;
   const [profile, setProfile] = useState<ProfileData | null>(null);
-  const [bonus, setBonus] = useState<BonusInfo | null>(null);
+  const [bonuses, setBonuses] = useState<BonusesData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [picker, setPicker] = useState(false);
   const [changePw, setChangePw] = useState(false);
   const [logout, setLogout] = useState(false);
 
   useEffect(() => {
-    call<{ me: Me; profile: ProfileData; bonus?: BonusInfo | null }>("profile", { token })
+    call<{ me: Me; profile: ProfileData } & Partial<BonusesData>>("profile", { token })
       .then((r) => {
         setProfile(r.profile);
-        setBonus(r.bonus ?? null);
+        if (r.bonuses) setBonuses({ bonuses: r.bonuses, realRounds: r.realRounds ?? 0, paidWins: r.paidWins ?? 0 });
         onMe(r.me);
       })
       .catch((e) => setError(errText(e)));
@@ -610,15 +617,10 @@ export function ProfilePage(props: {
               <dt>Argent réel</dt>
               <dd>{amt(me.balance)}</dd>
             </div>
-            {bonus?.status === "actif" && (
+            {(me.bonus_balance ?? 0) > 0 && (
               <div>
                 <dt>Bonus</dt>
-                <dd>
-                  {amt(me.bonus_balance ?? 0)}{" "}
-                  <small className="muted">
-                    (mises {fmt(bonus.wagered)} / {fmt(bonus.target)})
-                  </small>
-                </dd>
+                <dd>{amt(me.bonus_balance ?? 0)}</dd>
               </div>
             )}
             <div>
@@ -630,8 +632,18 @@ export function ProfilePage(props: {
               <dd>{profile ? dayFmt.format(new Date(profile.createdAt)) : "…"}</dd>
             </div>
           </dl>
-          {bonus && bonusWarning(bonus) && <p className="bonus-warn">{bonusWarning(bonus)}</p>}
+          {bonuses && <WinStatusLine wins={bonuses.paidWins} />}
         </section>
+
+        <BonusSection
+          token={token}
+          me={me}
+          data={bonuses}
+          onChange={(m, d) => {
+            onMe(m);
+            setBonuses(d);
+          }}
+        />
 
         <section className="tx-card">
           <h2>Statistiques</h2>

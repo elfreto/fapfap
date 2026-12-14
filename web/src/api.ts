@@ -163,10 +163,27 @@ export interface AdminTotals {
   /** Crédits offerts : de départ (à l'inscription), bonus des admins, recharges gratuites du prototype. */
   bonus?: { starting: number; bonus: number; reloads: number } | null;
   /**
-   * Bonus de premier dépôt : crédité, en cours (soldes bonus), converti en argent réel, joué (bonus misé passé
+   * Bonus joueurs (premier dépôt, activité, victoires) : accepté, proposé, refusé, en cours (soldes bonus), converti en argent réel, joué (bonus misé passé
    * en argent réel chez d'autres joueurs ou en commission), expiré, annulé par un retrait.
    */
-  deposit_bonus?: { credited: number; count: number; active: number; converted: number; played: number; expired: number; cancelled: number } | null;
+  deposit_bonus?: {
+    credited: number;
+    count: number;
+    offered: number;
+    refused: number;
+    active: number;
+    converted: number;
+    played: number;
+    expired: number;
+    cancelled: number;
+  } | null;
+}
+
+/** Bonus du joueur et compteurs des bonus d'activité (manches avec argent réel) et de victoire. */
+export interface BonusesData {
+  bonuses: import("@fapfap/engine").BonusInfo[];
+  realRounds: number;
+  paidWins: number;
 }
 
 /** Mouvement du solde bonus. */

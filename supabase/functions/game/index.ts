@@ -37,7 +37,7 @@ const CLOSED_TABLE_TTL_MS = 24 * 3600 * 1000;
 const SEEN_EVERY_MS = 60_000;
 const ONLINE_MS = 3 * 60_000;
 /** Bonus que l'administrateur peut créditer. */
-const BONUS_AMOUNTS = [100, 200];
+const BONUS_AMOUNTS = [100]; // bouton +200 retiré (LeCerf, 14/12/2026)
 /** Manches par page d'historique. */
 const HISTORY_PAGE = 30;
 // replay_v : version du déroulé enregistré (null pour les manches qu'on ne peut pas revoir).
@@ -216,22 +216,31 @@ async function expireBonuses() {
   if (error) console.error("bonus_expire_due", error.message);
 }
 
-/** Bonus de premier dépôt du joueur (null s'il n'en a jamais eu). */
-async function loadBonus(playerId: string): Promise<E.BonusInfo | null> {
-  const { data, error } = await db
-    .from("deposit_bonuses")
-    .select("status, initial, wagered, target, expires_at, converted")
-    .eq("player_id", playerId)
-    .maybeSingle();
-  if (error) throw error;
-  if (!data) return null;
+/** Bonus du joueur (proposés, en cours, terminés), les plus récents d'abord, avec ses compteurs. */
+async function loadBonuses(playerId: string): Promise<{ bonuses: E.BonusInfo[]; realRounds: number; paidWins: number }> {
+  const [b, c] = await Promise.all([
+    db
+      .from("bonuses")
+      .select("id, kind, status, initial, wagered, target, expires_at, converted")
+      .eq("player_id", playerId)
+      .order("id", { ascending: false }),
+    db.from("players").select("real_rounds, paid_wins").eq("id", playerId).single(),
+  ]);
+  if (b.error) throw b.error;
+  if (c.error) throw c.error;
   return {
-    status: data.status,
-    initial: Number(data.initial),
-    wagered: Number(data.wagered),
-    target: Number(data.target),
-    expiresAt: data.expires_at,
-    converted: data.converted == null ? null : Number(data.converted),
+    bonuses: (b.data ?? []).map((x) => ({
+      id: Number(x.id),
+      kind: x.kind,
+      status: x.status,
+      initial: Number(x.initial),
+      wagered: Number(x.wagered),
+      target: Number(x.target),
+      expiresAt: x.expires_at,
+      converted: x.converted == null ? null : Number(x.converted),
+    })),
+    realRounds: Number(c.data.real_rounds ?? 0),
+    paidWins: Number(c.data.paid_wins ?? 0),
   };
 }
 
@@ -710,7 +719,21 @@ async function handle(body: Record<string, unknown>, caller: string) {
     }
     case "me": {
       const p = await auth(body.token);
-      return { me: p, bonus: await loadBonus(p.id) };
+      return { me: p, ...(await loadBonuses(p.id)) };
+    }
+    case "bonus_accept":
+    case "bonus_refuse": {
+      // Un bonus n'est jamais crédité d'office : le joueur l'accepte ou le refuse (LeCerf, 14/12/2026).
+      const p = await auth(body.token);
+      const { data, error } = await db.rpc(action, { p_player: p.id, p_bonus: Number(body.id) });
+      if (error) {
+        const m = String(error.message);
+        if (m.includes("bonus_deja_actif")) throw new HttpError(400, "Tu as déjà un bonus en cours : attends sa conversion ou son expiration pour accepter celui-ci.");
+        if (m.includes("bonus_introuvable")) throw new HttpError(400, "Ce bonus n'est plus disponible");
+        throw error;
+      }
+      const me = action === "bonus_accept" ? { ...p, bonus_balance: Number(data) } : p;
+      return { me, ...(await loadBonuses(p.id)) };
     }
     case "accept_cgu": {
       // Acceptation des CGU, exigée avant le premier dépôt.
@@ -753,7 +776,7 @@ async function handle(body: Record<string, unknown>, caller: string) {
       ]);
       if (info.error) throw info.error;
       if (stats.error) throw stats.error;
-      return { me: p, profile: { createdAt: info.data.created_at, ...stats.data }, bonus: await loadBonus(p.id) };
+      return { me: p, profile: { createdAt: info.data.created_at, ...stats.data }, ...(await loadBonuses(p.id)) };
     }
     case "reload": {
       const p = await auth(body.token);
@@ -772,8 +795,8 @@ async function handle(body: Record<string, unknown>, caller: string) {
       ]);
       if (txs.error) throw txs.error;
       if (accounts.error) throw accounts.error;
-      const [bonus, bonusMoves] = await Promise.all([loadBonus(p.id), loadBonusMoves(p.id)]);
-      return { me: p, transactions: txs.data, accounts: accounts.data, bonus, bonusMoves };
+      const [bonuses, bonusMoves] = await Promise.all([loadBonuses(p.id), loadBonusMoves(p.id)]);
+      return { me: p, transactions: txs.data, accounts: accounts.data, ...bonuses, bonusMoves };
     }
     case "deposit":
     case "withdraw": {
@@ -794,8 +817,8 @@ async function handle(body: Record<string, unknown>, caller: string) {
       // Un retrait avant la conversion annule le bonus : le joueur doit l'avoir confirmé.
       let bonusCancelled = false;
       if (kind === "retrait") {
-        const bonus = await loadBonus(p.id);
-        if (bonus?.status === "actif") {
+        const bonus = (await loadBonuses(p.id)).bonuses.find((b) => b.status === "actif");
+        if (bonus) {
           if (body.cancel_bonus !== true) {
             throw new HttpError(409, `Ce retrait annulera ton bonus en cours (${E.amountLabel(p.bonus_balance ?? 0)}). Confirme pour continuer.`, "bonus_actif");
           }
@@ -869,8 +892,8 @@ async function handle(body: Record<string, unknown>, caller: string) {
         // Vue de la migration 20261208010000 ; tant qu'elle n'est pas collée, le tableau Bonus reste vide.
         const [bonus, depot] = await Promise.all([
           db.from("caisses_bonus").select("credits_depart, bonus, recharges").maybeSingle(),
-          // Vue de la migration 20261214010000 (bonus de premier dépôt).
-          db.from("caisses_bonus_depot").select("credite, nombre, en_cours, converti, joue, expire, annule").maybeSingle(),
+          // Vue de la migration 20261214010000 (bonus joueurs).
+          db.from("caisses_bonus_joueurs").select("credite, nombre, propose, refuse, en_cours, converti, joue, expire, annule").maybeSingle(),
         ]);
         totals = {
           methods: moyens,
@@ -883,6 +906,8 @@ async function handle(body: Record<string, unknown>, caller: string) {
             : {
                 credited: Number(depot.data.credite),
                 count: Number(depot.data.nombre),
+                offered: Number(depot.data.propose),
+                refused: Number(depot.data.refuse),
                 active: Number(depot.data.en_cours),
                 converted: Number(depot.data.converti),
                 played: Number(depot.data.joue),
@@ -945,7 +970,7 @@ async function handle(body: Record<string, unknown>, caller: string) {
     case "admin_bonus": {
       const admin = await requireAdmin(body.token);
       const amount = Number(body.amount);
-      if (!BONUS_AMOUNTS.includes(amount)) throw new HttpError(400, "Bonus possible : 100 ou 200 Ꞙ");
+      if (!BONUS_AMOUNTS.includes(amount)) throw new HttpError(400, "Bonus possible : 100 Ꞙ");
       const { data, error } = await db.rpc("admin_bonus", { p_player: String(body.player ?? ""), p_amount: amount, p_admin: admin.id });
       if (error) {
         if (String(error.message).includes("joueur_introuvable") || error.code === "22P02") throw new HttpError(400, "Joueur introuvable");

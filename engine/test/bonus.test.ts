@@ -66,3 +66,21 @@ describe("bonus de premier dépôt (cahier des charges du 14/12/2026)", () => {
     expect(bonusWarning({ status: "converti", expiresAt: "2026-12-15T09:00:00Z" }, now)).toBeNull();
   });
 });
+
+describe("bonus d'activité et de victoire", () => {
+  it("statuts de victoire : Bronze à 50, Platinum à 2 000", async () => {
+    const { winStatus } = await import("../src/index.ts");
+    expect(winStatus(49)).toMatchObject({ current: null, next: { label: "Bronze" } });
+    expect(winStatus(50).current?.label).toBe("Bronze");
+    expect(winStatus(999)).toMatchObject({ current: { label: "Or" }, next: { label: "Diamant" } });
+    expect(winStatus(2500)).toMatchObject({ current: { label: "Platinum" }, next: null });
+  });
+
+  it("libellés des bonus", async () => {
+    const { bonusKindLabel, bonusKindReason } = await import("../src/index.ts");
+    expect(bonusKindLabel("premier_depot")).toBe("Bonus de premier dépôt");
+    expect(bonusKindLabel("activite_500")).toBe("Bonus 500 manches");
+    expect(bonusKindLabel("victoire_diamant")).toBe("Statut Diamant");
+    expect(bonusKindReason("victoire_bronze")).toBe("pour tes 50 victoires");
+  });
+});

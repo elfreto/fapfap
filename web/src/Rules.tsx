@@ -93,12 +93,17 @@ function RulesBody() {
             qui ont abandonné ensuite paient 2 × la mise.
           </li>
         </ul>
-        <h3>Bonus de premier dépôt</h3>
+        <h3>Bonus</h3>
         <ul>
-          <li>Ton premier dépôt (dès 500 Ꞙ) est doublé en bonus, jusqu'à 2 000 Ꞙ. Le bonus se joue mais ne se retire pas.</li>
-          <li>Chaque mise puise d'abord dans ton argent réel, puis dans ton bonus. Un gain suit l'origine de ta mise.</li>
-          <li>Quand tu as misé 30 fois le bonus en 15 jours, ton solde bonus passe en argent réel (au plus 10 fois le bonus).</li>
-          <li>Sinon il expire. Un retrait avant la conversion annule le bonus.</li>
+          <li>Premier dépôt (dès 500 Ꞙ) : bonus de 100 % du dépôt, jusqu'à 2 000 Ꞙ.</li>
+          <li>Manches jouées avec de l'argent réel : 100 Ꞙ de bonus à 100 manches, 200 à 200, 500 à 500, 1 000 à 1 000.</li>
+          <li>
+            Victoires : statut Bronze à 50 (50 Ꞙ de bonus), Argent à 250 (250 Ꞙ), Or à 500 (500 Ꞙ), Diamant à 1 000 (1 000 Ꞙ), Platinum à 2 000
+            (2 000 Ꞙ).
+          </li>
+          <li>Chaque bonus t'est proposé : tu l'acceptes ou tu le refuses. Un seul bonus en cours à la fois.</li>
+          <li>Le bonus se joue mais ne se retire pas. Chaque mise puise d'abord dans ton argent réel ; un gain suit l'origine de ta mise.</li>
+          <li>Quand tu as misé 30 fois le bonus en 15 jours, ton solde bonus passe en argent réel (au plus 10 fois le bonus). Sinon il expire. Un retrait avant la conversion annule le bonus.</li>
         </ul>
         <p className="muted">
           Détails dans les{" "}
