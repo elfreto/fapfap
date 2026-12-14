@@ -779,13 +779,9 @@ async function handle(body: Record<string, unknown>, caller: string) {
       return { me: p, profile: { createdAt: info.data.created_at, ...stats.data }, ...(await loadBonuses(p.id)) };
     }
     case "reload": {
-      const p = await auth(body.token);
-      if (p.balance >= E.STARTING_CREDITS) throw new HttpError(400, `Recharge possible seulement sous ${E.amountLabel(E.STARTING_CREDITS)}`);
-      const amount = E.STARTING_CREDITS - p.balance;
-      const { error } = await db.from("players").update({ balance: E.STARTING_CREDITS }).eq("id", p.id).eq("balance", p.balance);
-      if (error) throw error;
-      await db.from("ledger").insert({ player_id: p.id, amount, reason: "recharge" });
-      return { me: { ...p, balance: E.STARTING_CREDITS } };
+      // Plus de recharge gratuite (solde de départ = 0, LeCerf 14/12/2026) : recharger = faire un dépôt.
+      await auth(body.token);
+      throw new HttpError(400, "Pas de recharge gratuite : fais un dépôt (Profil › Dépôt et retrait).");
     }
     case "transactions": {
       const p = await auth(body.token);

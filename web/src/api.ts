@@ -160,7 +160,7 @@ export interface AdminTotals {
   methods?: Record<string, { depots: number; retraits: number }>;
   /** Frais de transfert des retraits validés (0,2 % + 4 du montant demandé), payés par l'organisateur. */
   transfer_fees?: number;
-  /** Crédits offerts : de départ (à l'inscription), bonus des admins, recharges gratuites du prototype. */
+  /** Ꞙ offerts autrefois (soldes de départ du prototype, bonus des admins, recharges gratuites) : plus affichés au Bilan. */
   bonus?: { starting: number; bonus: number; reloads: number } | null;
   /**
    * Bonus joueurs (premier dépôt, activité, victoires) : accepté, proposé, refusé, en cours (soldes bonus), converti en argent réel, joué (bonus misé passé

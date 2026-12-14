@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { STAKES, STARTING_CREDITS, TABLE_PASSWORD_MAX, UNIT, checkTablePassword, isFreeStake, playable, requiredBalance } from "@fapfap/engine";
+import { STAKES, TABLE_PASSWORD_MAX, UNIT, checkTablePassword, isFreeStake, playable, requiredBalance } from "@fapfap/engine";
 import { ApiError, type BonusesData, type LobbyTable, type Me, type ProfileData, call } from "./api.ts";
 import { BonusSection, WinStatusLine } from "./Bonuses.tsx";
 import { Avatar, type AvatarChoice, AvatarPicker } from "./Avatar.tsx";
@@ -570,7 +570,6 @@ export function ProfilePage(props: {
   onMe: (me: Me) => void;
   onPage: (p: MainPage) => void;
   onTransactions: () => void;
-  onReload: () => void;
   onHistory: () => void;
   onAvatar: (choice: AvatarChoice) => Promise<void>;
   onSetPassword: (password: string) => Promise<void>;
@@ -681,11 +680,6 @@ export function ProfilePage(props: {
           <button type="button" className="btn" onClick={props.onTransactions}>
             Dépôt et retrait
           </button>
-          {me.balance < STARTING_CREDITS && (
-            <button type="button" className="btn" onClick={props.onReload}>
-              Recharger à {fmt(STARTING_CREDITS)} (prototype)
-            </button>
-          )}
           {!me.has_login && <SetPassword onSave={props.onSetPassword} />}
           {me.has_login &&
             !me.auth_provider &&

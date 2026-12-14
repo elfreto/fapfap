@@ -705,13 +705,16 @@ function AllHistory({
 const SUM_LABEL_SIZER = "Joués (passés en réel)\u00a0\u00a0\u00a0";
 
 /** Tableau à deux colonnes : libellé | montant. */
-function TotalsTable({ title, rows }: { title: string; rows: [string, number][] }) {
+/** Ligne du Bilan : libellé, montant et, en option, "good" pour la mettre en gras et en vert. */
+type TotalsRow = [string, number] | [string, number, "good"];
+
+function TotalsTable({ title, rows }: { title: string; rows: TotalsRow[] }) {
   return (
     <table className="adm-sum">
       <caption>{title}</caption>
       <tbody>
-        {rows.map(([label, value]) => (
-          <tr key={label}>
+        {rows.map(([label, value, tone]) => (
+          <tr key={label} className={tone === "good" ? "adm-sum-good" : undefined}>
             <th scope="row">
               {label}
               <span className="adm-sum-sizer" aria-hidden="true">
@@ -727,7 +730,7 @@ function TotalsTable({ title, rows }: { title: string; rows: [string, number][] 
 }
 
 /**
- * Onglet Bilan (montants en Ꞙ) : Orange Money, Mobile Money, Total, Commission, Bonus joueurs et Solde.
+ * Onglet Bilan (montants en Ꞙ) : Orange Money, Mobile Money, Total, Bonus joueurs, Commission et Solde.
  * Seuls les dépôts et retraits validés comptent.
  */
 function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved: number }) {
@@ -736,17 +739,14 @@ function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved
   const momo = m.mobile_money ?? { depots: 0, retraits: 0 };
   const depots = Object.values(m).reduce((sum, x) => sum + x.depots, 0);
   const retraits = Object.values(m).reduce((sum, x) => sum + x.retraits, 0);
-  const b = totals.bonus ?? { starting: 0, bonus: 0, reloads: 0 };
   const transfert = totals.transfer_fees ?? 0;
-  // Total disponible = crédits de départ + bonus (+ recharges gratuites du prototype) + dépôts - retraits - frais de transfert.
-  const disponible = b.starting + b.bonus + b.reloads + depots - retraits - transfert;
-  // Bonus de premier dépôt payé par la plateforme (imputé sur la commission, cahier des charges § 7.3) :
+  // Total disponible = dépôts - retraits - frais de transfert (plus de solde de départ : chaque joueur commence à 0).
+  const disponible = depots - retraits - transfert;
+  // Rakeback = bonus joueurs payés par la plateforme (imputé sur la commission, cahier des charges § 7.3) :
   // converti en argent réel + bonus misé passé en argent réel chez d'autres joueurs ou en commission.
   const d = totals.deposit_bonus ?? null;
-  const bonusPaye = d ? d.converted + d.played : 0;
-  const commissionNette = totals.commissions - bonusPaye;
-  // Marge nette = commission nette - frais de transfert.
-  const marge = commissionNette - transfert;
+  const rakeback = d ? d.converted + d.played : 0;
+  const commissionNette = totals.commissions - rakeback;
   return (
     <section className="adm-sums" aria-label="Bilan">
       <TotalsTable
@@ -768,21 +768,10 @@ function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved
       <TotalsTable
         title="Total"
         rows={[
-          ["Soldes de départ", b.starting],
-          ["Bonus", b.bonus],
-          ...(b.reloads > 0 ? [["Recharges gratuites", b.reloads] as [string, number]] : []),
           ["Dépôt total", depots],
           ["Retrait total", retraits],
           ["Frais de transfert", transfert],
           ["Total disponible", disponible],
-        ]}
-      />
-      <TotalsTable
-        title="Commission"
-        rows={[
-          ["Commissions", totals.commissions],
-          ["Bonus joueurs payés", bonusPaye],
-          ["Commission nette", commissionNette],
         ]}
       />
       {d && (
@@ -801,11 +790,18 @@ function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved
         />
       )}
       <TotalsTable
+        title="Commission"
+        rows={[
+          ["Commissions", totals.commissions],
+          ["Rakeback", rakeback],
+          ["Commission nette", commissionNette, "good"],
+        ]}
+      />
+      <TotalsTable
         title="Solde"
         rows={[
-          ["Marge nette", marge],
-          // = départ + bonus + dépôts - retraits - commissions + bonus joueurs payés : l'argent réel des joueurs.
-          ["Solde des joueurs", disponible - marge],
+          // Argent réel des joueurs (somme des soldes).
+          ["Solde des joueurs", totals.players_balance],
         ]}
       />
       <p className="muted small adm-sums-note">
