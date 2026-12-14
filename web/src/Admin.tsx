@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { PAYMENT_METHODS, REFUSE_REASONS, REFUSE_REASON_MAX, STATUS_LABELS, checkPaymentAccount, checkRefuseReason, methodInfo } from "@fapfap/engine";
+import { ADMIN_BONUS_AMOUNT, ADMIN_BONUS_MIN_WINS, PAYMENT_METHODS, REFUSE_REASONS, REFUSE_REASON_MAX, STATUS_LABELS, checkPaymentAccount, checkRefuseReason, methodInfo } from "@fapfap/engine";
 import { type AdminPlayer, type AdminTable, type AdminTotals, type AdminTransaction, type HistoryPageData, type Me, type PaymentAccount, call } from "./api.ts";
 import { Avatar } from "./Avatar.tsx";
 import { HistoryList, useHistory } from "./History.tsx";
@@ -376,7 +376,8 @@ function lastSeen(iso: string | null, now: number): string {
 type PlayerAction = { kind: "bonus"; amount: number } | { kind: "delete" } | { kind: "admin"; on: boolean };
 
 /**
- * Onglet Joueurs : tous les utilisateurs, en ligne ou hors ligne, avec le bonus de 100 Ꞙ (bouton +200 retiré le 14/12/2026),
+ * Onglet Joueurs : tous les utilisateurs, en ligne ou hors ligne, avec le bonus de fidélité de 100 Ꞙ (à partir de 1 000 victoires,
+ * une fois par mois, proposé au joueur comme les autres bonus),
  * la suppression d'un compte (jamais un admin) et, pour l'administrateur principal, la nomination des admins.
  */
 function Players({
@@ -417,9 +418,9 @@ function Players({
     setError(null);
     try {
       if (action.kind === "bonus") {
-        const r = await call<{ balance: number }>("admin_bonus", { token, player: p.id, amount: action.amount });
-        setPlayers((list) => list?.map((x) => (x.id === p.id ? { ...x, balance: r.balance } : x)) ?? null);
-        onBonus(`Bonus de ${fmt(action.amount)} Ꞙ donné à ${p.pseudo}. Nouveau solde : ${fmt(r.balance)}.`);
+        await call("admin_bonus", { token, player: p.id, amount: action.amount });
+        setPlayers((list) => list?.map((x) => (x.id === p.id ? { ...x, admin_bonus_this_month: true } : x)) ?? null);
+        onBonus(`Bonus de ${fmt(action.amount)} Ꞙ proposé à ${p.pseudo} : il doit l'accepter dans son espace Bonus.`);
       } else if (action.kind === "delete") {
         const r = await call<{ pseudo: string; balance: number }>("admin_delete_player", { token, player: p.id });
         setPlayers((list) => list?.filter((x) => x.id !== p.id) ?? null);
@@ -475,6 +476,7 @@ function Players({
             const asking = confirm?.id === p.id ? confirm.action : null;
             const canDelete = !p.is_admin && p.id !== meId;
             const canToggleAdmin = isBoss && !p.is_super_admin && p.id !== meId;
+            const canBonus = (p.paid_wins ?? 0) >= ADMIN_BONUS_MIN_WINS && !p.admin_bonus_this_month;
             return (
               <li key={p.id}>
                 <div className="adm-pmain">
@@ -530,7 +532,7 @@ function Players({
                         onClick={() => void run(p, asking)}
                       >
                         {asking.kind === "bonus"
-                          ? `Confirmer +${asking.amount} à ${p.pseudo}`
+                          ? `Proposer ${asking.amount} Ꞙ de bonus à ${p.pseudo}`
                           : asking.kind === "delete"
                             ? "Oui, supprimer le compte"
                             : asking.on
@@ -544,9 +546,16 @@ function Players({
                   </div>
                 ) : (
                   <div className="adm-pactions">
-                    <button type="button" className="adm-bonus" onClick={() => setConfirm({ id: p.id, action: { kind: "bonus", amount: 100 } })}>
-                      Bonus +100
-                    </button>
+                    {canBonus && (
+                      <button
+                        type="button"
+                        className="adm-bonus"
+                        onClick={() => setConfirm({ id: p.id, action: { kind: "bonus", amount: ADMIN_BONUS_AMOUNT } })}
+                      >
+                        Bonus +{ADMIN_BONUS_AMOUNT}
+                      </button>
+                    )}
+                    {p.admin_bonus_this_month && <span className="muted small">Bonus du mois proposé</span>}
                     <button type="button" className="tx-back-btn" onClick={() => onHistory(p.id, p.pseudo)}>
                       Historique
                     </button>
@@ -705,13 +714,16 @@ function AllHistory({
 const SUM_LABEL_SIZER = "Joués (passés en réel)\u00a0\u00a0\u00a0";
 
 /** Tableau à deux colonnes : libellé | montant. */
-function TotalsTable({ title, rows }: { title: string; rows: [string, number][] }) {
+/** Ligne du Bilan : libellé, montant et, en option, "good" pour la mettre en gras et en vert. */
+type TotalsRow = [string, number] | [string, number, "good"];
+
+function TotalsTable({ title, rows }: { title: string; rows: TotalsRow[] }) {
   return (
     <table className="adm-sum">
       <caption>{title}</caption>
       <tbody>
-        {rows.map(([label, value]) => (
-          <tr key={label}>
+        {rows.map(([label, value, tone]) => (
+          <tr key={label} className={tone === "good" ? "adm-sum-good" : undefined}>
             <th scope="row">
               {label}
               <span className="adm-sum-sizer" aria-hidden="true">
@@ -727,7 +739,7 @@ function TotalsTable({ title, rows }: { title: string; rows: [string, number][] 
 }
 
 /**
- * Onglet Bilan (montants en Ꞙ) : Orange Money, Mobile Money, Total, Commission, Bonus joueurs et Solde.
+ * Onglet Bilan (montants en Ꞙ) : Orange Money, Mobile Money, Total, Bonus joueurs, Commission et Solde.
  * Seuls les dépôts et retraits validés comptent.
  */
 function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved: number }) {
@@ -736,17 +748,14 @@ function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved
   const momo = m.mobile_money ?? { depots: 0, retraits: 0 };
   const depots = Object.values(m).reduce((sum, x) => sum + x.depots, 0);
   const retraits = Object.values(m).reduce((sum, x) => sum + x.retraits, 0);
-  const b = totals.bonus ?? { starting: 0, bonus: 0, reloads: 0 };
   const transfert = totals.transfer_fees ?? 0;
-  // Total disponible = crédits de départ + bonus (+ recharges gratuites du prototype) + dépôts - retraits - frais de transfert.
-  const disponible = b.starting + b.bonus + b.reloads + depots - retraits - transfert;
-  // Bonus de premier dépôt payé par la plateforme (imputé sur la commission, cahier des charges § 7.3) :
+  // Total disponible = dépôts - retraits - frais de transfert (plus de solde de départ : chaque joueur commence à 0).
+  const disponible = depots - retraits - transfert;
+  // Rakeback = bonus joueurs payés par la plateforme (imputé sur la commission, cahier des charges § 7.3) :
   // converti en argent réel + bonus misé passé en argent réel chez d'autres joueurs ou en commission.
   const d = totals.deposit_bonus ?? null;
-  const bonusPaye = d ? d.converted + d.played : 0;
-  const commissionNette = totals.commissions - bonusPaye;
-  // Marge nette = commission nette - frais de transfert.
-  const marge = commissionNette - transfert;
+  const rakeback = d ? d.converted + d.played : 0;
+  const commissionNette = totals.commissions - rakeback;
   return (
     <section className="adm-sums" aria-label="Bilan">
       <TotalsTable
@@ -768,21 +777,10 @@ function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved
       <TotalsTable
         title="Total"
         rows={[
-          ["Soldes de départ", b.starting],
-          ["Bonus", b.bonus],
-          ...(b.reloads > 0 ? [["Recharges gratuites", b.reloads] as [string, number]] : []),
           ["Dépôt total", depots],
           ["Retrait total", retraits],
           ["Frais de transfert", transfert],
           ["Total disponible", disponible],
-        ]}
-      />
-      <TotalsTable
-        title="Commission"
-        rows={[
-          ["Commissions", totals.commissions],
-          ["Bonus joueurs payés", bonusPaye],
-          ["Commission nette", commissionNette],
         ]}
       />
       {d && (
@@ -801,11 +799,18 @@ function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved
         />
       )}
       <TotalsTable
+        title="Commission"
+        rows={[
+          ["Commissions", totals.commissions],
+          ["Rakeback", rakeback],
+          ["Commission nette", commissionNette, "good"],
+        ]}
+      />
+      <TotalsTable
         title="Solde"
         rows={[
-          ["Marge nette", marge],
-          // = départ + bonus + dépôts - retraits - commissions + bonus joueurs payés : l'argent réel des joueurs.
-          ["Solde des joueurs", disponible - marge],
+          // Argent réel des joueurs (somme des soldes).
+          ["Solde des joueurs", totals.players_balance],
         ]}
       />
       <p className="muted small adm-sums-note">

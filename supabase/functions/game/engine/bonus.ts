@@ -50,6 +50,20 @@ export const WIN_STATUSES = [
 
 export type WinStatus = (typeof WIN_STATUSES)[number];
 
+/**
+ * Bonus de fidélité donné par un admin (LeCerf, 14/12/2026) : 100 Ꞙ, seulement aux joueurs qui ont au moins 1 000 victoires,
+ * une fois par mois civil (heure du Cameroun). Proposé au joueur comme les autres bonus (accepter / refuser, mêmes règles).
+ */
+export const ADMIN_BONUS_AMOUNT = 100;
+export const ADMIN_BONUS_MIN_WINS = 1_000;
+
+/** Type du bonus admin pour un mois donné : « admin_2026-12 » (un seul par joueur et par mois). */
+export function adminBonusKind(at: Date = new Date()): string {
+  // Cameroun : UTC+1 toute l'année.
+  const d = new Date(at.getTime() + 60 * 60 * 1000);
+  return `admin_${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
 /** Statut atteint (null avant 50 victoires) et prochain palier. */
 export function winStatus(wins: number): { current: WinStatus | null; next: WinStatus | null } {
   let current: WinStatus | null = null;
@@ -66,6 +80,7 @@ export function bonusKindLabel(kind: string): string {
   const w = /^victoire_(\w+)$/.exec(kind);
   const st = w ? WIN_STATUSES.find((s) => s.id === w[1]) : undefined;
   if (st) return `Statut ${st.label}`;
+  if (/^admin_\d{4}-\d{2}$/.test(kind)) return "Bonus de fidélité";
   return "Bonus";
 }
 
@@ -77,6 +92,8 @@ export function bonusKindReason(kind: string): string {
   const w = /^victoire_(\w+)$/.exec(kind);
   const st = w ? WIN_STATUSES.find((s) => s.id === w[1]) : undefined;
   if (st) return `pour tes ${st.wins.toLocaleString("fr-FR")} victoires`;
+  const m = /^admin_(\d{4})-(\d{2})$/.exec(kind);
+  if (m) return `offert par l'équipe FapFap pour ${m[2]}/${m[1]}`;
   return "";
 }
 

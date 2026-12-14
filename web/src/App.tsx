@@ -215,12 +215,6 @@ export function App() {
         onMe={setMe}
         onPage={openPage}
         onTransactions={() => openPage("transactions")}
-        onReload={() =>
-          run(async () => {
-            const r = await call<{ me: Me }>("reload", { token });
-            setMe(r.me);
-          })
-        }
         onHistory={() => openPage("historique")}
         onAvatar={async (choice) => {
           const r = await call<{ me: Me }>("avatar", { token, ...choice });

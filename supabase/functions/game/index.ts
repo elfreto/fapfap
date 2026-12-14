@@ -36,8 +36,6 @@ const CLOSED_TABLE_TTL_MS = 24 * 3600 * 1000;
 /** Dernier passage enregistré au plus une fois par minute ; « en ligne » = vu dans les 3 dernières minutes. */
 const SEEN_EVERY_MS = 60_000;
 const ONLINE_MS = 3 * 60_000;
-/** Bonus que l'administrateur peut créditer. */
-const BONUS_AMOUNTS = [100]; // bouton +200 retiré (LeCerf, 14/12/2026)
 /** Manches par page d'historique. */
 const HISTORY_PAGE = 30;
 // replay_v : version du déroulé enregistré (null pour les manches qu'on ne peut pas revoir).
@@ -779,13 +777,9 @@ async function handle(body: Record<string, unknown>, caller: string) {
       return { me: p, profile: { createdAt: info.data.created_at, ...stats.data }, ...(await loadBonuses(p.id)) };
     }
     case "reload": {
-      const p = await auth(body.token);
-      if (p.balance >= E.STARTING_CREDITS) throw new HttpError(400, `Recharge possible seulement sous ${E.amountLabel(E.STARTING_CREDITS)}`);
-      const amount = E.STARTING_CREDITS - p.balance;
-      const { error } = await db.from("players").update({ balance: E.STARTING_CREDITS }).eq("id", p.id).eq("balance", p.balance);
-      if (error) throw error;
-      await db.from("ledger").insert({ player_id: p.id, amount, reason: "recharge" });
-      return { me: { ...p, balance: E.STARTING_CREDITS } };
+      // Plus de recharge gratuite (solde de départ = 0, LeCerf 14/12/2026) : recharger = faire un dépôt.
+      await auth(body.token);
+      throw new HttpError(400, "Pas de recharge gratuite : fais un dépôt (Profil › Dépôt et retrait).");
     }
     case "transactions": {
       const p = await auth(body.token);
@@ -954,29 +948,41 @@ async function handle(body: Record<string, unknown>, caller: string) {
     case "admin_players": {
       // Tous les joueurs, en ligne d'abord, puis par dernier passage.
       await requireAdmin(body.token);
-      const { data, error } = await db
-        .from("players")
-        .select("id, pseudo, balance, table_id, avatar, is_admin, is_super_admin, last_seen, created_at")
-        .order("last_seen", { ascending: false, nullsFirst: false })
-        .limit(1000);
-      if (error) throw error;
+      const [list, given] = await Promise.all([
+        db
+          .from("players")
+          .select("id, pseudo, balance, table_id, avatar, is_admin, is_super_admin, last_seen, created_at, paid_wins")
+          .order("last_seen", { ascending: false, nullsFirst: false })
+          .limit(1000),
+        // Bonus admin déjà donné ce mois-ci (un par joueur et par mois).
+        db.from("bonuses").select("player_id").eq("kind", E.adminBonusKind()),
+      ]);
+      if (list.error) throw list.error;
+      if (given.error) throw given.error;
+      const givenIds = new Set((given.data ?? []).map((g: { player_id: string }) => g.player_id));
       const now = Date.now();
-      const players = (data ?? []).map((p: { last_seen: string | null }) => ({
+      const players = (list.data ?? []).map((p: { id: string; last_seen: string | null; paid_wins: number | null }) => ({
         ...p,
         online: !!p.last_seen && now - Date.parse(p.last_seen) < ONLINE_MS,
+        admin_bonus_this_month: givenIds.has(p.id),
       }));
       return { players, serverTime: new Date(now).toISOString() };
     }
     case "admin_bonus": {
       const admin = await requireAdmin(body.token);
       const amount = Number(body.amount);
-      if (!BONUS_AMOUNTS.includes(amount)) throw new HttpError(400, "Bonus possible : 100 Ꞙ");
-      const { data, error } = await db.rpc("admin_bonus", { p_player: String(body.player ?? ""), p_amount: amount, p_admin: admin.id });
+      if (amount !== E.ADMIN_BONUS_AMOUNT) throw new HttpError(400, `Bonus possible : ${E.amountLabel(E.ADMIN_BONUS_AMOUNT)}`);
+      // Bonus proposé au joueur (à accepter), seulement à partir de 1 000 victoires et une fois par mois (SQL admin_bonus).
+      const { error } = await db.rpc("admin_bonus", { p_player: String(body.player ?? ""), p_amount: amount, p_admin: admin.id });
       if (error) {
-        if (String(error.message).includes("joueur_introuvable") || error.code === "22P02") throw new HttpError(400, "Joueur introuvable");
+        const msg = String(error.message);
+        if (msg.includes("joueur_introuvable") || error.code === "22P02") throw new HttpError(400, "Joueur introuvable");
+        if (msg.includes("victoires_insuffisantes"))
+          throw new HttpError(400, `Bonus réservé aux joueurs qui ont au moins ${E.ADMIN_BONUS_MIN_WINS.toLocaleString("fr-FR")} victoires`);
+        if (msg.includes("deja_ce_mois")) throw new HttpError(400, "Ce joueur a déjà reçu son bonus ce mois-ci");
         throw error;
       }
-      return { ok: true, balance: data };
+      return { ok: true };
     }
     case "admin_close": {
       const admin = await requireAdmin(body.token);

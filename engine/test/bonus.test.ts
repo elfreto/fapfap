@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  adminBonusKind,
+  bonusKindLabel,
+  bonusKindReason,
   bonusExpiry,
   bonusWarning,
   conversionAmount,
@@ -82,5 +85,14 @@ describe("bonus d'activité et de victoire", () => {
     expect(bonusKindLabel("activite_500")).toBe("Bonus 500 manches");
     expect(bonusKindLabel("victoire_diamant")).toBe("Statut Diamant");
     expect(bonusKindReason("victoire_bronze")).toBe("pour tes 50 victoires");
+  });
+});
+
+describe("bonus admin de fidélité", () => {
+  it("un type par mois civil, heure du Cameroun", () => {
+    expect(adminBonusKind(new Date("2026-12-14T12:00:00Z"))).toBe("admin_2026-12");
+    expect(adminBonusKind(new Date("2026-12-31T23:30:00Z"))).toBe("admin_2027-01");
+    expect(bonusKindLabel("admin_2026-12")).toBe("Bonus de fidélité");
+    expect(bonusKindReason("admin_2026-12")).toContain("12/2026");
   });
 });

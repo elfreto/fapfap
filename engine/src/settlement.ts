@@ -16,7 +16,8 @@ export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
 /** Commission de la plateforme : 8 % du gain brut (LeCerf, 14/12/2026, au lieu de 10 %). */
 export const COMMISSION_PERCENT = 8;
-export const STARTING_CREDITS = 5_000;
+/** Solde de départ d'un nouveau compte : 0 (LeCerf, 14/12/2026). Il faut faire un dépôt pour jouer avec de l'argent. */
+export const STARTING_CREDITS = 0;
 
 export function isValidStake(stake: number): boolean {
   return (STAKES as readonly number[]).includes(stake);

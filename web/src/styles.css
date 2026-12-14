@@ -463,6 +463,8 @@ button.card { cursor: pointer; }
 .adm-sum th { text-align: left; color: var(--muted); width: 1%; white-space: nowrap; }
 .adm-sum-sizer { display: block; height: 0; overflow: hidden; visibility: hidden; }
 .adm-sum td { text-align: right; color: #fff; white-space: nowrap; }
+.adm-sum tr.adm-sum-good th, .adm-sum tr.adm-sum-good td { color: #3ddc84; font-weight: 700; }
+.adm-sum tr.adm-sum-good .adm-sum-sizer { font-weight: 300; }
 .adm-sums-note { grid-column: 1 / -1; margin: 0; font-weight: 300; }
 .adm-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .adm-tabs button { padding: 12px 6px; border-radius: 14px; border: 1px solid #ffffff2a; background: #0004; color: var(--muted); font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; }
@@ -732,7 +734,6 @@ button.card { cursor: pointer; }
 .outcome-low { width: 100%; display: grid; gap: 8px; justify-items: center; padding: 12px 14px; border-radius: 14px; background: #fde2e2; border: 2px solid var(--red); color: #000; font-size: 0.92rem; }
 .outcome-low b { color: var(--red); font-size: 1.15rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.04em; }
 .outcome-low .btn { width: 100%; }
-.outcome-low-err { color: #b00; font-weight: 700; }
 
 /* Revoir une manche terminée */
 .hist-replay { justify-self: start; margin-top: 2px; border: 1px solid var(--accent); background: #ff2d3a1a; color: #fff; border-radius: 12px; padding: 8px 14px; font-weight: 800; cursor: pointer; }
