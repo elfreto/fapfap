@@ -68,7 +68,7 @@ export function BonusSection({
   const [refusing, setRefusing] = useState<number | null>(null);
   if (!data) return null;
   const offers = data.bonuses.filter((b) => b.status === "propose");
-  const active = data.bonuses.find((b) => b.status === "actif") ?? null;
+  const actives = data.bonuses.filter((b) => b.status === "actif");
   const past = data.bonuses.filter((b) => b.status !== "propose" && b.status !== "actif");
 
   async function answer(b: BonusInfo, action: "bonus_accept" | "bonus_refuse") {
@@ -114,7 +114,7 @@ export function BonusSection({
             </div>
           ) : (
             <div className="bonus-buttons">
-              <button type="button" className="btn primary" disabled={busy !== null || !!active} onClick={() => void answer(b, "bonus_accept")}>
+              <button type="button" className="btn primary" disabled={busy !== null} onClick={() => void answer(b, "bonus_accept")}>
                 Accepter
               </button>
               <button type="button" className="btn ghost" disabled={busy !== null} onClick={() => setRefusing(b.id)}>
@@ -122,13 +122,20 @@ export function BonusSection({
               </button>
             </div>
           )}
-          {active && <p className="tx-hint">Un seul bonus à la fois : tu pourras l'accepter quand ton bonus en cours sera converti ou terminé.</p>}
         </div>
       ))}
 
-      {active && <ActiveBonus me={me} bonus={active} />}
+      {actives.length > 1 && (
+        <div className="tx-row">
+          <span>Solde bonus total</span>
+          <b>{amt(me.bonus_balance ?? 0)}</b>
+        </div>
+      )}
+      {actives.map((b) => (
+        <ActiveBonus key={b.id} bonus={b} />
+      ))}
 
-      {!active && offers.length === 0 && (
+      {actives.length === 0 && offers.length === 0 && (
         <p className="tx-hint">
           {firstDepositOpen(data) ? (
             <>
@@ -205,7 +212,7 @@ export function BonusSection({
   );
 }
 
-function ActiveBonus({ me, bonus }: { me: Me; bonus: BonusInfo }) {
+function ActiveBonus({ bonus }: { bonus: BonusInfo }) {
   const pct = Math.min(100, Math.floor((bonus.wagered / Math.max(bonus.target, 1)) * 100));
   const warning = bonusWarning(bonus);
   return (
@@ -216,7 +223,7 @@ function ActiveBonus({ me, bonus }: { me: Me; bonus: BonusInfo }) {
       </div>
       <div className="tx-row">
         <span>Solde bonus</span>
-        <b>{amt(me.bonus_balance ?? 0)}</b>
+        <b>{amt(bonus.balance ?? 0)}</b>
       </div>
       <div className="bonus-gauge" role="progressbar" aria-valuemin={0} aria-valuemax={bonus.target} aria-valuenow={bonus.wagered} aria-label="Mises cumulées">
         <span style={{ width: `${pct}%` }} />
@@ -229,8 +236,8 @@ function ActiveBonus({ me, bonus }: { me: Me; bonus: BonusInfo }) {
       </div>
       {warning && <p className="bonus-warn">{warning}</p>}
       <p className="tx-hint">
-        Bonus de {amt(bonus.initial)}. À {fmt(bonus.target)} de mises, ton solde bonus passe en argent réel (au plus {amt(bonus.initial * 10)}). Un retrait
-        avant annule le bonus.
+        Bonus de {amt(bonus.initial)}. À {fmt(bonus.target)} de mises, le solde de ce bonus passe en argent réel (au plus {amt(bonus.initial * 10)}). Un retrait
+        avant annule les bonus en cours.
       </p>
     </div>
   );

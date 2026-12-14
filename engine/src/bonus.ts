@@ -1,8 +1,8 @@
 /**
  * Bonus joueurs (cahier des charges de LeCerf du 14/12/2026, puis bonus d'activité et de victoire le même jour).
  *
- * - Bonus proposés, jamais crédités d'office : le joueur accepte ou refuse. Un seul bonus actif à la fois,
- *   valable 15 jours à partir de l'acceptation. Mêmes règles de conversion, d'expiration et de retrait pour tous.
+ * - Bonus proposés, jamais crédités d'office : le joueur accepte ou refuse. Plusieurs bonus peuvent être
+ *   actifs en même temps (LeCerf, 14/12/2026), chacun avec son propre solde, valable 15 jours à partir de l'acceptation. Mêmes règles de conversion, d'expiration et de retrait pour tous.
  * - Premier dépôt validé d'au moins 500 Ꞙ : bonus de 100 %, plafonné à 2 000 Ꞙ (B₀).
  * - Activité : 100, 200, 500, 1 000 Ꞙ à 100, 200, 500, 1 000 manches jouées avec de l'argent réel.
  * - Victoires (manches payantes gagnées) : statuts Bronze (50), Argent (250), Or (500), Diamant (1 000),
@@ -174,6 +174,8 @@ export interface BonusInfo {
   target: number;
   /** Échéance (null tant que le bonus n'est pas accepté). */
   expiresAt: string | null;
+  /** Solde de ce bonus (actif seulement ; le solde bonus du joueur est la somme des bonus actifs). */
+  balance?: number;
   /** Montant passé en argent réel à la conversion. */
   converted?: number | null;
 }
