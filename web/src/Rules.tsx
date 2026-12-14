@@ -101,6 +101,7 @@ function RulesBody() {
             Victoires : statut Bronze à 50 (50 Ꞙ de bonus), Argent à 250 (250 Ꞙ), Or à 500 (500 Ꞙ), Diamant à 1 000 (1 000 Ꞙ), Platinum à 2 000
             (2 000 Ꞙ).
           </li>
+          <li>Bonus de fidélité : dès 1 000 victoires, l'équipe peut te proposer 100 Ꞙ de bonus, au plus une fois par mois.</li>
           <li>Chaque bonus t'est proposé : tu l'acceptes ou tu le refuses. Un seul bonus en cours à la fois.</li>
           <li>Le bonus se joue mais ne se retire pas. Chaque mise puise d'abord dans ton argent réel ; un gain suit l'origine de ta mise.</li>
           <li>Quand tu as misé 30 fois le bonus en 15 jours, ton solde bonus passe en argent réel (au plus 10 fois le bonus). Sinon il expire. Un retrait avant la conversion annule le bonus.</li>

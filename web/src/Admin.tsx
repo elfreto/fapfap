@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { PAYMENT_METHODS, REFUSE_REASONS, REFUSE_REASON_MAX, STATUS_LABELS, checkPaymentAccount, checkRefuseReason, methodInfo } from "@fapfap/engine";
+import { ADMIN_BONUS_AMOUNT, ADMIN_BONUS_MIN_WINS, PAYMENT_METHODS, REFUSE_REASONS, REFUSE_REASON_MAX, STATUS_LABELS, checkPaymentAccount, checkRefuseReason, methodInfo } from "@fapfap/engine";
 import { type AdminPlayer, type AdminTable, type AdminTotals, type AdminTransaction, type HistoryPageData, type Me, type PaymentAccount, call } from "./api.ts";
 import { Avatar } from "./Avatar.tsx";
 import { HistoryList, useHistory } from "./History.tsx";
@@ -376,7 +376,8 @@ function lastSeen(iso: string | null, now: number): string {
 type PlayerAction = { kind: "bonus"; amount: number } | { kind: "delete" } | { kind: "admin"; on: boolean };
 
 /**
- * Onglet Joueurs : tous les utilisateurs, en ligne ou hors ligne, avec le bonus de 100 Ꞙ (bouton +200 retiré le 14/12/2026),
+ * Onglet Joueurs : tous les utilisateurs, en ligne ou hors ligne, avec le bonus de fidélité de 100 Ꞙ (à partir de 1 000 victoires,
+ * une fois par mois, proposé au joueur comme les autres bonus),
  * la suppression d'un compte (jamais un admin) et, pour l'administrateur principal, la nomination des admins.
  */
 function Players({
@@ -417,9 +418,9 @@ function Players({
     setError(null);
     try {
       if (action.kind === "bonus") {
-        const r = await call<{ balance: number }>("admin_bonus", { token, player: p.id, amount: action.amount });
-        setPlayers((list) => list?.map((x) => (x.id === p.id ? { ...x, balance: r.balance } : x)) ?? null);
-        onBonus(`Bonus de ${fmt(action.amount)} Ꞙ donné à ${p.pseudo}. Nouveau solde : ${fmt(r.balance)}.`);
+        await call("admin_bonus", { token, player: p.id, amount: action.amount });
+        setPlayers((list) => list?.map((x) => (x.id === p.id ? { ...x, admin_bonus_this_month: true } : x)) ?? null);
+        onBonus(`Bonus de ${fmt(action.amount)} Ꞙ proposé à ${p.pseudo} : il doit l'accepter dans son espace Bonus.`);
       } else if (action.kind === "delete") {
         const r = await call<{ pseudo: string; balance: number }>("admin_delete_player", { token, player: p.id });
         setPlayers((list) => list?.filter((x) => x.id !== p.id) ?? null);
@@ -475,6 +476,7 @@ function Players({
             const asking = confirm?.id === p.id ? confirm.action : null;
             const canDelete = !p.is_admin && p.id !== meId;
             const canToggleAdmin = isBoss && !p.is_super_admin && p.id !== meId;
+            const canBonus = (p.paid_wins ?? 0) >= ADMIN_BONUS_MIN_WINS && !p.admin_bonus_this_month;
             return (
               <li key={p.id}>
                 <div className="adm-pmain">
@@ -530,7 +532,7 @@ function Players({
                         onClick={() => void run(p, asking)}
                       >
                         {asking.kind === "bonus"
-                          ? `Confirmer +${asking.amount} à ${p.pseudo}`
+                          ? `Proposer ${asking.amount} Ꞙ de bonus à ${p.pseudo}`
                           : asking.kind === "delete"
                             ? "Oui, supprimer le compte"
                             : asking.on
@@ -544,9 +546,16 @@ function Players({
                   </div>
                 ) : (
                   <div className="adm-pactions">
-                    <button type="button" className="adm-bonus" onClick={() => setConfirm({ id: p.id, action: { kind: "bonus", amount: 100 } })}>
-                      Bonus +100
-                    </button>
+                    {canBonus && (
+                      <button
+                        type="button"
+                        className="adm-bonus"
+                        onClick={() => setConfirm({ id: p.id, action: { kind: "bonus", amount: ADMIN_BONUS_AMOUNT } })}
+                      >
+                        Bonus +{ADMIN_BONUS_AMOUNT}
+                      </button>
+                    )}
+                    {p.admin_bonus_this_month && <span className="muted small">Bonus du mois proposé</span>}
                     <button type="button" className="tx-back-btn" onClick={() => onHistory(p.id, p.pseudo)}>
                       Historique
                     </button>

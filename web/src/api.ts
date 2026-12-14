@@ -320,6 +320,10 @@ export interface AdminPlayer {
   last_seen: string | null;
   created_at: string;
   online: boolean;
+  /** Manches payantes gagnées (le bonus admin demande au moins 1 000 victoires). */
+  paid_wins?: number | null;
+  /** Bonus admin déjà proposé ce mois-ci. */
+  admin_bonus_this_month?: boolean;
 }
 
 /** Table ouverte vue par l'administrateur (onglet Tables). */
