@@ -19,7 +19,7 @@ describe("comptes", () => {
     expect(pseudoFromName("jo@gmail.com")).toBe("Joueurjo");
     expect(checkPseudo(pseudoFromName("Émilie N'Dour"))).toBeNull();
     expect(pseudoVariant("Jean", 1)).toBe("Jean");
-    expect(pseudoVariant("a".repeat(20), 12)).toBe("a".repeat(18) + "12");
+    expect(pseudoVariant("a".repeat(15), 12)).toBe("a".repeat(13) + "12");
   });
   it("contrôle le mot de passe d'une table privée", () => {
     expect(checkTablePassword("1234")).toBeNull();
