@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { STAKES, STARTING_CREDITS, TABLE_PASSWORD_MAX, checkTablePassword, isFreeStake, requiredBalance } from "@fapfap/engine";
-import { ApiError, type LobbyTable, type Me, type ProfileData, call } from "./api.ts";
+import { STAKES, STARTING_CREDITS, TABLE_PASSWORD_MAX, UNIT, checkTablePassword, isFreeStake, playable, requiredBalance } from "@fapfap/engine";
+import { ApiError, type BonusesData, type LobbyTable, type Me, type ProfileData, call } from "./api.ts";
+import { BonusSection, WinStatusLine } from "./Bonuses.tsx";
 import { Avatar, type AvatarChoice, AvatarPicker } from "./Avatar.tsx";
 import { ChangePassword, SetPassword } from "./Login.tsx";
 
 export type MainPage = "home" | "salon" | "profil" | "admin";
 
 const fmt = (n: number) => n.toLocaleString("fr-FR");
+/** Montant avec l'unité Ꞙ. */
+const amt = (n: number) => `${fmt(n)}\u00a0${UNIT}`;
+/** Solde jouable : argent réel + bonus. */
+const total = (me: Me) => playable(me.balance, me.bonus_balance ?? 0);
 const dayFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 
 function errText(e: unknown) {
@@ -96,7 +101,7 @@ function SuitBadge({ suit, label }: { suit: SuitId; label: string }) {
  * koubi en bas, tchaka à droite), le joueur et son solde, les boutons Jouer et Règle du jeu, puis le Korat.
  * Palette noir, rouge, sombre et brillant.
  */
-export function HomePage(props: { me: Me; onPage: (p: MainPage) => void; onRules: () => void }) {
+export function HomePage(props: { me: Me; onPage: (p: MainPage) => void; onRules: () => void; bonusOffers?: number; onBonuses?: () => void }) {
   const { me } = props;
   return (
     <main className="screen page-screen home-screen">
@@ -111,15 +116,22 @@ export function HomePage(props: { me: Me; onPage: (p: MainPage) => void; onRules
           <SuitBadge suit="koubi" label="Koubi" />
         </div>
 
-        <button type="button" className="home-player" onClick={() => props.onPage("profil")} aria-label={`${me.pseudo}, solde ${fmt(me.balance)} crédits : voir le profil`}>
+        <button type="button" className="home-player" onClick={() => props.onPage("profil")} aria-label={`${me.pseudo}, solde ${amt(me.balance)}${(me.bonus_balance ?? 0) > 0 ? ` et bonus ${amt(me.bonus_balance ?? 0)}` : ""} : voir le profil`}>
           <span className="home-name">
             <Avatar id={me.id} name={me.pseudo} avatar={me.avatar} className="avatar-mini" />
             <b>{me.pseudo}</b>
           </span>
           <span className="home-balance">
-            <b>{fmt(me.balance)}</b> <small>crédits</small>
+            <b>{fmt(me.balance)}</b> <small>{UNIT}</small>
+            {(me.bonus_balance ?? 0) > 0 && <small className="home-bonus">+ {amt(me.bonus_balance ?? 0)} bonus</small>}
           </span>
         </button>
+
+        {(props.bonusOffers ?? 0) > 0 && (
+          <button type="button" className="home-offer" onClick={props.onBonuses}>
+            🎁 {props.bonusOffers === 1 ? "Un bonus t'attend : accepte-le ou refuse-le" : `${props.bonusOffers} bonus t'attendent : accepte-les ou refuse-les`}
+          </button>
+        )}
 
         <div className="home-actions">
           <button type="button" className="home-btn home-btn-play" onClick={() => props.onPage("salon")}>
@@ -216,7 +228,7 @@ export function TableSearch(props: {
             </>
           ) : (
             <>
-              avec une mise de <b>{fmt(stake)} crédits</b>
+              avec une mise de <b>{amt(stake)}</b>
             </>
           )}
           . Si aucune table n'est trouvée après 10
@@ -247,7 +259,7 @@ function CreateTable({
   onFind: (stake: number, capacity: number) => Promise<boolean>;
   onClose: () => void;
 }) {
-  const [stake, setStake] = useState(() => (STAKES as readonly number[]).find((s) => s === 100 && me.balance >= requiredBalance(s)) ?? STAKES[0]);
+  const [stake, setStake] = useState(() => (STAKES as readonly number[]).find((s) => s === 100 && total(me) >= requiredBalance(s)) ?? STAKES[0]);
   const [capacity, setCapacity] = useState(4);
   const [privee, setPrivee] = useState(false);
   const [password, setPassword] = useState("");
@@ -314,12 +326,12 @@ function CreateTable({
       <label htmlFor="stake">Mise</label>
       <select id="stake" value={stake} onChange={(e) => setStake(Number(e.target.value) as typeof stake)}>
         {STAKES.map((s) => (
-          <option key={s} value={s} disabled={me.balance < requiredBalance(s)}>
-            {isFreeStake(s) ? "Gratuite" : `${fmt(s)} crédits`} {me.balance < requiredBalance(s) ? "(solde insuffisant)" : ""}
+          <option key={s} value={s} disabled={total(me) < requiredBalance(s)}>
+            {isFreeStake(s) ? "Gratuite" : amt(s)} {total(me) < requiredBalance(s) ? "(solde insuffisant)" : ""}
           </option>
         ))}
       </select>
-      {isFreeStake(stake) && <p className="tx-hint">Partie gratuite : pas de mise ni de caisse Korat, personne ne gagne ni ne perd de crédits.</p>}
+      {isFreeStake(stake) && <p className="tx-hint">Partie gratuite : pas de mise ni de caisse Korat, personne ne gagne ni ne perd rien.</p>}
       <label>Nombre de places</label>
       <div className="seg">
         {[2, 3, 4].map((n) => (
@@ -349,7 +361,7 @@ function LobbyRow({ t, me, ask, onJoin }: { t: LobbyTable; me: Me; ask: boolean;
   const [error, setError] = useState<string | null>(null);
   const mine = t.players.some((p) => p.id === me.id);
   const full = t.players.length >= t.capacity;
-  const poor = me.balance < requiredBalance(t.stake);
+  const poor = total(me) < requiredBalance(t.stake);
   const blocked = !mine && (full || poor);
 
   async function join(pw?: string) {
@@ -569,15 +581,17 @@ export function ProfilePage(props: {
 }) {
   const { token, me, onMe } = props;
   const [profile, setProfile] = useState<ProfileData | null>(null);
+  const [bonuses, setBonuses] = useState<BonusesData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [picker, setPicker] = useState(false);
   const [changePw, setChangePw] = useState(false);
   const [logout, setLogout] = useState(false);
 
   useEffect(() => {
-    call<{ me: Me; profile: ProfileData }>("profile", { token })
+    call<{ me: Me; profile: ProfileData } & Partial<BonusesData>>("profile", { token })
       .then((r) => {
         setProfile(r.profile);
+        if (r.bonuses) setBonuses({ bonuses: r.bonuses, realRounds: r.realRounds ?? 0, paidWins: r.paidWins ?? 0 });
         onMe(r.me);
       })
       .catch((e) => setError(errText(e)));
@@ -600,9 +614,15 @@ export function ProfilePage(props: {
           {me.is_admin && <span className="profile-badge">{me.is_super_admin ? "Administrateur principal" : "Administrateur"}</span>}
           <dl className="profile-facts">
             <div>
-              <dt>Solde</dt>
-              <dd>{fmt(me.balance)} crédits</dd>
+              <dt>Argent réel</dt>
+              <dd>{amt(me.balance)}</dd>
             </div>
+            {(me.bonus_balance ?? 0) > 0 && (
+              <div>
+                <dt>Bonus</dt>
+                <dd>{amt(me.bonus_balance ?? 0)}</dd>
+              </div>
+            )}
             <div>
               <dt>Connexion</dt>
               <dd>{login}</dd>
@@ -612,7 +632,18 @@ export function ProfilePage(props: {
               <dd>{profile ? dayFmt.format(new Date(profile.createdAt)) : "…"}</dd>
             </div>
           </dl>
+          {bonuses && <WinStatusLine wins={bonuses.paidWins} />}
         </section>
+
+        <BonusSection
+          token={token}
+          me={me}
+          data={bonuses}
+          onChange={(m, d) => {
+            onMe(m);
+            setBonuses(d);
+          }}
+        />
 
         <section className="tx-card">
           <h2>Statistiques</h2>
@@ -681,7 +712,7 @@ export function ProfilePage(props: {
                   )
                 ) : (
                   <>
-                    Ce compte n'a pas de mot de passe : une fois déconnecté, tu ne pourras plus revenir sur <b>{me.pseudo}</b> ni sur ses {fmt(me.balance)} crédits.
+                    Ce compte n'a pas de mot de passe : une fois déconnecté, tu ne pourras plus revenir sur <b>{me.pseudo}</b> ni sur son solde de {amt(me.balance)}.
                     Choisis d'abord un mot de passe ci-dessus.
                   </>
                 )}
@@ -701,6 +732,9 @@ export function ProfilePage(props: {
             </button>
           )}
           <DeleteAccount token={token} me={me} onDeleted={props.onDeleted} />
+          <a className="legal-link" href="/cgu" target="_blank" rel="noopener">
+            Conditions générales d'utilisation
+          </a>
           <a className="legal-link" href="/confidentialite" target="_blank" rel="noopener">
             Politique de confidentialité
           </a>
@@ -765,7 +799,7 @@ function DeleteAccount({ token, me, onDeleted }: { token: string; me: Me; onDele
         {me.balance > 0 && (
           <>
             {" "}
-            Tes <b>{fmt(me.balance)} crédits</b> seront perdus : fais d'abord une demande de retrait si tu veux les récupérer.
+            Tes <b>{amt(me.balance)}</b> seront perdus : fais d'abord une demande de retrait si tu veux les récupérer.
           </>
         )}
       </p>

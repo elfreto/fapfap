@@ -13,10 +13,17 @@ import {
   normalizePhone,
   PHONE_FORMAT_HINT,
   methodInfo,
+  BONUS_CAP,
+  CGU_VERSION,
+  UNIT,
+  firstDepositBonus,
 } from "@fapfap/engine";
-import { type Me, type PaymentAccount, type Transaction, call } from "./api.ts";
+import { ApiError, type BonusMove, type BonusesData, type Me, type PaymentAccount, type Transaction, call } from "./api.ts";
+import { BonusSection, firstDepositOpen } from "./Bonuses.tsx";
 
 const fmt = (n: number) => n.toLocaleString("fr-FR");
+/** Montant avec l'unité Ꞙ. */
+const amt = (n: number) => `${fmt(n)}\u00a0${UNIT}`;
 const dateFmt = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 type View = "accueil" | "depot" | "retrait";
 
@@ -29,13 +36,17 @@ export function Transactions({ token, me, onMe, onBack }: { token: string; me: M
   const [view, setView] = useState<View>("accueil");
   const [txs, setTxs] = useState<Transaction[] | null>(null);
   const [accounts, setAccounts] = useState<PaymentAccount[]>([]);
+  const [bonuses, setBonuses] = useState<BonusesData | null>(null);
+  const [moves, setMoves] = useState<BonusMove[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const r = await call<{ me: Me; transactions: Transaction[]; accounts: PaymentAccount[] }>("transactions", { token });
+    const r = await call<{ me: Me; transactions: Transaction[]; accounts: PaymentAccount[]; bonusMoves?: BonusMove[] } & Partial<BonusesData>>("transactions", { token });
     setTxs(r.transactions);
     setAccounts(r.accounts);
+    setBonuses(r.bonuses ? { bonuses: r.bonuses, realRounds: r.realRounds ?? 0, paidWins: r.paidWins ?? 0 } : null);
+    setMoves(r.bonusMoves ?? []);
     onMe(r.me);
   }, [token, onMe]);
 
@@ -48,6 +59,8 @@ export function Transactions({ token, me, onMe, onBack }: { token: string; me: M
     setTxs((t) => [tx, ...(t ?? [])]);
     setNotice(message);
     setView("accueil");
+    // Un retrait peut avoir annulé le bonus : on relit l'état du bonus.
+    load().catch(() => undefined);
   }
 
   const title = view === "depot" ? "Demande de dépôt" : view === "retrait" ? "Demande de retrait" : "Transactions";
@@ -76,6 +89,14 @@ export function Transactions({ token, me, onMe, onBack }: { token: string; me: M
       {view === "accueil" && (
         <Accueil
           me={me}
+          token={token}
+          bonuses={bonuses}
+          moves={moves}
+          onBonuses={(m, d) => {
+            onMe(m);
+            setBonuses(d);
+            load().catch(() => undefined);
+          }}
           txs={txs}
           error={error}
           notice={notice}
@@ -96,10 +117,17 @@ export function Transactions({ token, me, onMe, onBack }: { token: string; me: M
         />
       )}
       {view === "depot" && (
-        <Depot token={token} accounts={accounts} onDone={(m, tx) => done(m, tx, "Demande de dépôt envoyée. Ton compte sera crédité après vérification.")} />
+        <Depot
+          token={token}
+          me={me}
+          onMe={onMe}
+          bonusAvailable={firstDepositOpen(bonuses)}
+          accounts={accounts}
+          onDone={(m, tx) => done(m, tx, "Demande de dépôt envoyée. Ton solde sera mis à jour après vérification.")}
+        />
       )}
       {view === "retrait" && (
-        <Retrait token={token} me={me} onDone={(m, tx) => done(m, tx, "Demande de retrait envoyée. Le montant est réservé jusqu'au traitement.")} />
+        <Retrait token={token} me={me} bonusActive={!!bonuses?.bonuses.some((b) => b.status === "actif")} onDone={(m, tx) => done(m, tx, "Demande de retrait envoyée. Le montant est réservé jusqu'au traitement.")} />
       )}
     </main>
   );
@@ -111,12 +139,18 @@ export function Transactions({ token, me, onMe, onBack }: { token: string; me: M
  */
 export function DepositModal({ token, onClose }: { token: string; onClose: () => void }) {
   const [accounts, setAccounts] = useState<PaymentAccount[] | null>(null);
+  const [me, setMe] = useState<Me | null>(null);
+  const [bonusAvailable, setBonusAvailable] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<Transaction | null>(null);
 
   useEffect(() => {
-    call<{ accounts: PaymentAccount[] }>("transactions", { token })
-      .then((r) => setAccounts(r.accounts))
+    call<{ me: Me; accounts: PaymentAccount[] } & Partial<BonusesData>>("transactions", { token })
+      .then((r) => {
+        setAccounts(r.accounts);
+        setMe(r.me);
+        setBonusAvailable(!!r.bonuses && !r.bonuses.some((b) => b.kind === "premier_depot"));
+      })
       .catch((e) => setError(errText(e)));
   }, [token]);
 
@@ -132,7 +166,7 @@ export function DepositModal({ token, onClose }: { token: string; onClose: () =>
         {sent ? (
           <>
             <p className="tx-done">
-              Demande de dépôt de {fmt(sent.amount)} envoyée. Ton solde sera crédité dès que l'organisateur l'aura validée : tu peux rester à la table.
+              Demande de dépôt de {amt(sent.amount)} envoyée. Ton solde sera mis à jour dès que l'organisateur l'aura validée : tu peux rester à la table.
             </p>
             <button type="button" className="btn primary" onClick={onClose}>
               Retour à la table
@@ -140,10 +174,10 @@ export function DepositModal({ token, onClose }: { token: string; onClose: () =>
           </>
         ) : error ? (
           <p className="error">{error}</p>
-        ) : !accounts ? (
+        ) : !accounts || !me ? (
           <p className="muted small">Chargement…</p>
         ) : (
-          <Depot token={token} accounts={accounts} onDone={(_me, tx) => setSent(tx)} />
+          <Depot token={token} me={me} onMe={setMe} bonusAvailable={bonusAvailable} accounts={accounts} onDone={(_me, tx) => setSent(tx)} />
         )}
       </div>
     </div>
@@ -152,6 +186,10 @@ export function DepositModal({ token, onClose }: { token: string; onClose: () =>
 
 function Accueil({
   me,
+  token,
+  bonuses,
+  moves,
+  onBonuses,
   txs,
   error,
   notice,
@@ -159,6 +197,10 @@ function Accueil({
   onCancel,
 }: {
   me: Me;
+  token: string;
+  bonuses: BonusesData | null;
+  moves: BonusMove[];
+  onBonuses: (me: Me, data: BonusesData) => void;
   txs: Transaction[] | null;
   error: string | null;
   notice: string | null;
@@ -171,16 +213,21 @@ function Accueil({
     <>
       <section className="tx-balance">
         <div className="tx-balance-label">
-          Solde actuel
+          Argent réel
           <button type="button" className="tx-eye" aria-label={hidden ? "Afficher le solde" : "Masquer le solde"} onClick={() => setHidden(!hidden)}>
             {hidden ? "◡" : "◉"}
           </button>
         </div>
         <div className="tx-balance-value">
           {hidden ? "••••" : fmt(me.balance)}
-          <span className="coin" />
+          <span className="tx-unit">{UNIT}</span>
         </div>
-        <div className="tx-reserved">{reserved > 0 ? `${fmt(reserved)} réservés` : "crédits virtuels"}</div>
+        <div className="tx-reserved">
+          {(me.bonus_balance ?? 0) > 0 && <>Bonus : {hidden ? "••••" : amt(me.bonus_balance ?? 0)}</>}
+          {(me.bonus_balance ?? 0) > 0 && reserved > 0 && " · "}
+          {reserved > 0 && `${amt(reserved)} réservés`}
+          {(me.bonus_balance ?? 0) === 0 && reserved === 0 && "Solde retirable"}
+        </div>
         <div className="tx-chips" aria-hidden="true">
           <span />
           <span />
@@ -208,6 +255,8 @@ function Accueil({
         </button>
       </div>
 
+      <BonusSection token={token} me={me} data={bonuses} moves={moves} onChange={onBonuses} />
+
       <section className="tx-card tx-recent">
         <h2>Demandes récentes</h2>
         {txs === null ? (
@@ -232,14 +281,18 @@ function Accueil({
                     </button>
                   )}
                 </div>
-                <span className="tx-amt">{fmt(t.amount)}</span>
+                <span className="tx-amt">{amt(t.amount)}</span>
                 <span className={`tx-status ${t.status}`}>{STATUS_LABELS[t.status]}</span>
               </li>
             ))}
           </ul>
         )}
       </section>
-      <p className="muted small tx-proto">Prototype : crédits virtuels, sans valeur.</p>
+      <p className="muted small tx-proto">
+        <a href="/cgu" target="_blank" rel="noopener">
+          Conditions générales d'utilisation
+        </a>
+      </p>
     </>
   );
 }
@@ -270,8 +323,25 @@ function AmountInput({ id, value, onChange, autoFocus }: { id: string; value: st
   );
 }
 
-function Depot({ token, accounts, onDone }: { token: string; accounts: PaymentAccount[]; onDone: (me: Me, tx: Transaction) => void }) {
+function Depot({
+  token,
+  me,
+  onMe,
+  bonusAvailable,
+  accounts,
+  onDone,
+}: {
+  token: string;
+  me: Me;
+  onMe: (me: Me) => void;
+  /** Le joueur n'a encore jamais eu de bonus : son premier dépôt validé en donnera un. */
+  bonusAvailable: boolean;
+  accounts: PaymentAccount[];
+  onDone: (me: Me, tx: Transaction) => void;
+}) {
   const [step, setStep] = useState(1);
+  const needCgu = me.cgu_version !== CGU_VERSION;
+  const [cguChecked, setCguChecked] = useState(false);
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<PaymentMethod | null>(null);
   const [reference, setReference] = useState("");
@@ -281,6 +351,20 @@ function Depot({ token, accounts, onDone }: { token: string; accounts: PaymentAc
   const amountProblem = amount ? checkAmount("depot", value, 0) : null;
   const acc = accounts.find((a) => a.method === method);
   const ussd = acc?.ussd ? acc.ussd.replaceAll("{montant}", String(value)) : "";
+
+  async function acceptCgu() {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await call<{ me: Me }>("accept_cgu", { token, version: CGU_VERSION });
+      onMe(r.me);
+      setStep(2);
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function confirm() {
     setBusy(true);
@@ -311,17 +395,44 @@ function Depot({ token, accounts, onDone }: { token: string; accounts: PaymentAc
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (amount && !amountProblem) setStep(2);
+            if (!amount || amountProblem || busy) return;
+            if (needCgu) {
+              if (cguChecked) void acceptCgu();
+            } else setStep(2);
           }}
         >
           <p className="tx-lead">Indique le montant que tu souhaites ajouter à ton solde.</p>
-          <label htmlFor="dep-amount">Montant en crédits</label>
+          <label htmlFor="dep-amount">Montant en {UNIT}</label>
           <AmountInput id="dep-amount" value={amount} onChange={setAmount} autoFocus />
           <p className="tx-hint">
-            De {fmt(DEPOSIT_MIN)} à {fmt(DEPOSIT_MAX)}
+            De {amt(DEPOSIT_MIN)} à {amt(DEPOSIT_MAX)}
           </p>
           {amountProblem && <p className="error">{amountProblem}</p>}
-          <button className="tx-cta" disabled={!amount || !!amountProblem}>
+          {bonusAvailable && (
+            <p className="bonus-preview">
+              {amount && !amountProblem && firstDepositBonus(value) > 0 ? (
+                <>
+                  Premier dépôt : <b>+{amt(firstDepositBonus(value))}</b> de bonus proposé à la validation.
+                </>
+              ) : (
+                <>Premier dépôt : bonus de 100 %, jusqu'à {amt(BONUS_CAP)}.</>
+              )}
+            </p>
+          )}
+          {needCgu && (
+            <label className="cgu-check">
+              <input type="checkbox" checked={cguChecked} onChange={(e) => setCguChecked(e.target.checked)} />
+              <span>
+                J'ai 18 ans ou plus, j'ai lu et j'accepte les{" "}
+                <a href="/cgu" target="_blank" rel="noopener">
+                  conditions générales d'utilisation
+                </a>
+                .
+              </span>
+            </label>
+          )}
+          {error && step === 1 && <p className="error">{error}</p>}
+          <button className="tx-cta" disabled={busy || !amount || !!amountProblem || (needCgu && !cguChecked)}>
             Continuer
           </button>
         </form>
@@ -368,7 +479,7 @@ function Depot({ token, accounts, onDone }: { token: string; accounts: PaymentAc
             )}
             {acc?.note && <small>{acc.note}</small>}
           </div>
-          <p className="tx-lead">Après le transfert, saisis sa référence. Ton compte sera crédité après vérification.</p>
+          <p className="tx-lead">Après le transfert, saisis sa référence. Ton solde sera mis à jour après vérification.</p>
           <label htmlFor="dep-ref">Référence du transfert</label>
           <input id="dep-ref" placeholder="ID ou nom de l'envoi" value={reference} maxLength={80} onChange={(e) => setReference(e.target.value)} />
           {error && <p className="error">{error}</p>}
@@ -384,7 +495,8 @@ function Depot({ token, accounts, onDone }: { token: string; accounts: PaymentAc
   );
 }
 
-function Retrait({ token, me, onDone }: { token: string; me: Me; onDone: (me: Me, tx: Transaction) => void }) {
+function Retrait({ token, me, bonusActive, onDone }: { token: string; me: Me; bonusActive: boolean; onDone: (me: Me, tx: Transaction) => void }) {
+  const [cancelBonus, setCancelBonus] = useState(false);
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<PaymentMethod | null>(null);
   const [account, setAccount] = useState("");
@@ -393,16 +505,19 @@ function Retrait({ token, me, onDone }: { token: string; me: Me; onDone: (me: Me
   const value = Number(amount);
   const amountProblem = amount ? checkAmount("retrait", value, me.balance, method ?? undefined) : null;
   const fee = method && amount ? withdrawFee(method, value) : 0;
-  const problem = method ? checkRequest("retrait", { method, amount: value, account }, me.balance) : "Choisis un moyen de réception";
+  const problem = method
+    ? checkRequest("retrait", { method, amount: value, account }, me.balance) ?? (bonusActive && !cancelBonus ? "Confirme l'annulation du bonus" : null)
+    : "Choisis un moyen de réception";
   const info = method ? methodInfo(method) : null;
 
   async function confirm() {
     setBusy(true);
     setError(null);
     try {
-      const r = await call<{ me: Me; transaction: Transaction }>("withdraw", { token, method, amount: value, account });
+      const r = await call<{ me: Me; transaction: Transaction }>("withdraw", { token, method, amount: value, account, cancel_bonus: cancelBonus });
       onDone(r.me, r.transaction);
     } catch (e) {
+      if (e instanceof ApiError && e.code === "bonus_actif") setCancelBonus(false);
       setError(errText(e));
     } finally {
       setBusy(false);
@@ -420,24 +535,26 @@ function Retrait({ token, me, onDone }: { token: string; me: Me; onDone: (me: Me
       <p className="tx-kicker">Retirer des fonds</p>
       <h2>Demande de retrait</h2>
       <p className="tx-lead">Le montant et les frais seront bloqués jusqu'au traitement de ta demande.</p>
-      <label htmlFor="ret-amount">Montant en crédits</label>
+      <label htmlFor="ret-amount">Montant en {UNIT}</label>
       <AmountInput id="ret-amount" value={amount} onChange={setAmount} />
       <div className="tx-row">
-        <span>Solde retirable</span>
-        <b>{fmt(me.balance)}</b>
+        <span>Solde retirable (argent réel)</span>
+        <b>{amt(me.balance)}</b>
       </div>
-      <p className="tx-hint">Minimum {fmt(WITHDRAW_MIN)}, maximum {fmt(WITHDRAW_MAX)}. Des frais s'ajoutent selon le moyen de réception.</p>
+      <p className="tx-hint">
+        Minimum {amt(WITHDRAW_MIN)}, maximum {amt(WITHDRAW_MAX)}. Des frais s'ajoutent selon le moyen de réception. Le bonus ne se retire pas.
+      </p>
       <label>Moyen de réception</label>
       <MethodPicker value={method} onChange={setMethod} />
       {fee > 0 && (
         <>
           <div className="tx-row">
             <span>Frais {method === "orange_money" ? "Orange Money" : "Mobile Money"}</span>
-            <b>{fmt(fee)}</b>
+            <b>{amt(fee)}</b>
           </div>
           <div className="tx-row">
             <span>Total débité</span>
-            <b>{fmt(value + fee)}</b>
+            <b>{amt(value + fee)}</b>
           </div>
         </>
       )}
@@ -458,6 +575,15 @@ function Retrait({ token, me, onDone }: { token: string; me: Me; onDone: (me: Me
             <p className={account.trim() && !normalizePhone(account) ? "error" : "tx-hint"}>Format : {PHONE_FORMAT_HINT}</p>
           )}
         </>
+      )}
+      {bonusActive && (
+        <label className="cgu-check bonus-cancel">
+          <input type="checkbox" checked={cancelBonus} onChange={(e) => setCancelBonus(e.target.checked)} />
+          <span>
+            Ton bonus en cours n'est pas encore converti : ce retrait l'<b>annule</b> et ton solde bonus de{" "}
+            <b>{amt(me.bonus_balance ?? 0)}</b> passe à 0. Je confirme.
+          </span>
+        </label>
       )}
       {error && <p className="error">{error}</p>}
       <button className="tx-cta" disabled={busy || !!problem}>

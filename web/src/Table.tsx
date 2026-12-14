@@ -559,7 +559,7 @@ export function Table({
           <div className="modal-box menu" onClick={(e) => e.stopPropagation()}>
             <h2>Options</h2>
             <p className="muted small">
-              Table {code} · {table.seats.length}/{table.capacity} joueurs · Votre solde : {fmt(table.balances[me.id] ?? me.balance)} crédits
+              Table {code} · {table.seats.length}/{table.capacity} joueurs · Votre solde : {fmt(table.balances[me.id] ?? me.balance)} Ꞙ
             </p>
             <button type="button" className="btn" onClick={share}>
               {copied ? "Lien copié" : "Inviter des amis"}
@@ -597,7 +597,7 @@ export function Table({
             {seated && !myBalanceOk && (
               <div className="menu-low">
                 <p>
-                  <b>Solde insuffisant</b> : il faut au moins {fmt(requiredBalance(table.stake))} crédits (2 × la mise) pour jouer à cette table.
+                  <b>Solde insuffisant</b> : il faut au moins {fmt(requiredBalance(table.stake))} Ꞙ (2 × la mise, argent réel + bonus) pour jouer à cette table.
                 </p>
                 {(table.balances[me.id] ?? me.balance) < STARTING_CREDITS && STARTING_CREDITS >= requiredBalance(table.stake) ? (
                   <button
@@ -691,7 +691,7 @@ export function Table({
             {confirm === "abandon" ? (
               <>
                 <h2>Abandonner la manche ?</h2>
-                <p>{free ? "Partie gratuite : vous ne paierez rien, mais vous ne pourrez plus jouer cette manche." : `Vous paierez ${fmt(table.stake)} crédits au vainqueur et ne pourrez plus jouer cette manche.`}</p>
+                <p>{free ? "Partie gratuite : vous ne paierez rien, mais vous ne pourrez plus jouer cette manche." : `Vous paierez ${fmt(table.stake)} Ꞙ au vainqueur et ne pourrez plus jouer cette manche.`}</p>
               </>
             ) : stillPlaying && !abandonOpen ? (
               <>
@@ -701,7 +701,7 @@ export function Table({
             ) : (
               <>
                 <h2>Quitter la table ?</h2>
-                <p>{stillPlaying ? free ? "Une manche est en cours : vous l'abandonnerez (partie gratuite, rien à payer)." : `Une manche est en cours : vous abandonnerez et paierez ${fmt(table.stake)} crédits.` : "Vous pourrez revenir avec le code de la table."}</p>
+                <p>{stillPlaying ? free ? "Une manche est en cours : vous l'abandonnerez (partie gratuite, rien à payer)." : `Une manche est en cours : vous abandonnerez et paierez ${fmt(table.stake)} Ꞙ.` : "Vous pourrez revenir avec le code de la table."}</p>
               </>
             )}
             <div className="row">
@@ -796,7 +796,7 @@ function Outcome({
       )}
       {isFreeStake(view.table.stake) && (
         <p className="outcome-gain">
-          <span>Partie gratuite : aucun crédit gagné ni perdu</span>
+          <span>Partie gratuite : rien n'est gagné ni perdu</span>
         </p>
       )}
       {res.reason === "special" && (
@@ -911,7 +911,7 @@ function Result({
       {res.reason === "special" && <AllHands view={view} name={name} />}
       {isFreeStake(table.stake) ? (
         <p className="muted small">
-          Partie gratuite : aucun crédit gagné ni perdu.
+          Partie gratuite : rien n'est gagné ni perdu.
           {table.nextFirstPlayer && ` Prochaine manche : ${name(table.nextFirstPlayer)} commence.`}
         </p>
       ) : (
@@ -941,7 +941,7 @@ function Result({
         </tbody>
       </table>
       <p className="muted small">
-        Gain {fmt(s.gain)} − contribution du croupier 10 % ({fmt(s.commission)}).
+        Gain {fmt(s.gain)} − commission 8 % ({fmt(s.commission)}).
         {table.nextFirstPlayer && ` Prochaine manche : ${name(table.nextFirstPlayer)} commence.`}
       </p>
       </>

@@ -6,3 +6,4 @@ export * from "./avatars.ts";
 export * from "./transactions.ts";
 export * from "./accounts.ts";
 export * from "./ready.ts";
+export * from "./bonus.ts";

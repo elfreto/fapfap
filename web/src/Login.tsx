@@ -49,7 +49,7 @@ export function Welcome(props: {
         <h1 className="login-logo">
           <img src="/icon-512.png" alt="FapFap" width={512} height={512} />
         </h1>
-        <p className="muted">Prototype de test entre amis. Crédits virtuels, sans aucune valeur.</p>
+        <p className="muted">Prototype de test entre amis.</p>
         {props.hasInvite && <p className="notice">Tu as été invité à une table. Connecte-toi ou crée un compte pour la rejoindre.</p>}
 
         <div className="seg" role="tablist">
@@ -108,6 +108,9 @@ export function Welcome(props: {
         <button type="button" className="btn ghost" onClick={props.onRules}>
           Lire les règles
         </button>
+        <a className="legal-link" href="/cgu" target="_blank" rel="noopener">
+          Conditions générales d'utilisation
+        </a>
         <a className="legal-link" href="/confidentialite" target="_blank" rel="noopener">
           Politique de confidentialité
         </a>
