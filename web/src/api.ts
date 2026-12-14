@@ -15,7 +15,12 @@ export function realtimeClient(): Promise<SupabaseClient> {
 export interface Me {
   id: string;
   pseudo: string;
+  /** Argent réel (retirable). */
   balance: number;
+  /** Bonus de premier dépôt (jouable, non retirable). */
+  bonus_balance?: number;
+  /** Version des CGU acceptée (null : pas encore acceptées). */
+  cgu_version?: string | null;
   table_id?: string | null;
   avatar?: string | null;
   is_admin?: boolean;
@@ -146,7 +151,7 @@ export interface AdminTransaction extends Transaction {
 
 /** Totaux de la page admin. */
 export interface AdminTotals {
-  /** Somme des commissions du croupier (10 % des gains de chaque manche). */
+  /** Somme des commissions (8 % du gain brut de chaque manche ; 10 % avant le 14/12/2026). */
   commissions: number;
   /** Somme des soldes de tous les joueurs. */
   players_balance: number;
@@ -157,6 +162,22 @@ export interface AdminTotals {
   transfer_fees?: number;
   /** Crédits offerts : de départ (à l'inscription), bonus des admins, recharges gratuites du prototype. */
   bonus?: { starting: number; bonus: number; reloads: number } | null;
+  /**
+   * Bonus de premier dépôt : crédité, en cours (soldes bonus), converti en argent réel, joué (bonus misé passé
+   * en argent réel chez d'autres joueurs ou en commission), expiré, annulé par un retrait.
+   */
+  deposit_bonus?: { credited: number; count: number; active: number; converted: number; played: number; expired: number; cancelled: number } | null;
+}
+
+/** Mouvement du solde bonus. */
+export interface BonusMove {
+  id: number;
+  amount: number;
+  wager: number;
+  reason: "credit" | "manche" | "conversion" | "expiration" | "annulation";
+  table_id: string | null;
+  round_no: number | null;
+  created_at: string;
 }
 
 export type LoginProvider = "google" | "facebook";

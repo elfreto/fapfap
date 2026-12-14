@@ -1,6 +1,6 @@
 import type { Payout } from "./special.ts";
 
-/** Mise 0 = partie gratuite (LeCerf, 11/12/2026) : ni mise, ni caisse Korat, personne ne gagne ni ne perd de crédits. */
+/** Mise 0 = partie gratuite (LeCerf, 11/12/2026) : ni mise, ni caisse Korat, personne ne gagne ni ne perd rien. */
 export const FREE_STAKE = 0;
 export const STAKES = [FREE_STAKE, 25, 50, 100, 200, 300, 400, 500, 1000, 2000, 5000, 10000] as const;
 
@@ -14,7 +14,8 @@ export function stakeLabel(stake: number): string {
 }
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
-export const COMMISSION_PERCENT = 10;
+/** Commission de la plateforme : 8 % du gain brut (LeCerf, 14/12/2026, au lieu de 10 %). */
+export const COMMISSION_PERCENT = 8;
 export const STARTING_CREDITS = 5_000;
 
 export function isValidStake(stake: number): boolean {
@@ -25,7 +26,7 @@ export function isValidCapacity(capacity: number): boolean {
   return Number.isInteger(capacity) && capacity >= MIN_PLAYERS && capacity <= MAX_PLAYERS;
 }
 
-/** Solde minimum pour s'asseoir et pour jouer chaque manche : 2 × la mise. */
+/** Solde minimum (argent réel + bonus) pour s'asseoir et pour jouer chaque manche : 2 × la mise. */
 export function requiredBalance(stake: number): number {
   return 2 * stake;
 }
@@ -34,7 +35,7 @@ export function canPlay(balance: number, stake: number): boolean {
   return balance >= requiredBalance(stake);
 }
 
-/** Commission : 10 % du gain, arrondie à l'unité inférieure. */
+/** Commission : 8 % du gain brut, arrondie à l'unité inférieure (en faveur du joueur). Jamais sur la mise rendue. */
 export function commissionOf(gain: number): number {
   return Math.floor((gain * COMMISSION_PERCENT) / 100);
 }

@@ -237,7 +237,7 @@ function PendingCard({ t, onDecide }: { t: AdminTransaction; onDecide: (s: "vali
       </dl>
       <p className="tx-hint adm-help">
         {depot
-          ? "Vérifie que le transfert est bien arrivé avec cette référence avant de valider : le joueur sera crédité."
+          ? "Vérifie que le transfert est bien arrivé avec cette référence avant de valider : son solde sera mis à jour (et son bonus de premier dépôt ajouté si c'est son premier dépôt)."
           : "Envoie d'abord l'argent au joueur, puis valide. Refuser lui rend le montant réservé."}
       </p>
       {confirm === "refusee" && (
@@ -376,7 +376,7 @@ function lastSeen(iso: string | null, now: number): string {
 type PlayerAction = { kind: "bonus"; amount: number } | { kind: "delete" } | { kind: "admin"; on: boolean };
 
 /**
- * Onglet Joueurs : tous les utilisateurs, en ligne ou hors ligne, avec les bonus de 100 et 200 crédits,
+ * Onglet Joueurs : tous les utilisateurs, en ligne ou hors ligne, avec les bonus de 100 et 200 Ꞙ,
  * la suppression d'un compte (jamais un admin) et, pour l'administrateur principal, la nomination des admins.
  */
 function Players({
@@ -419,11 +419,11 @@ function Players({
       if (action.kind === "bonus") {
         const r = await call<{ balance: number }>("admin_bonus", { token, player: p.id, amount: action.amount });
         setPlayers((list) => list?.map((x) => (x.id === p.id ? { ...x, balance: r.balance } : x)) ?? null);
-        onBonus(`Bonus de ${fmt(action.amount)} crédits donné à ${p.pseudo}. Nouveau solde : ${fmt(r.balance)}.`);
+        onBonus(`Bonus de ${fmt(action.amount)} Ꞙ donné à ${p.pseudo}. Nouveau solde : ${fmt(r.balance)}.`);
       } else if (action.kind === "delete") {
         const r = await call<{ pseudo: string; balance: number }>("admin_delete_player", { token, player: p.id });
         setPlayers((list) => list?.filter((x) => x.id !== p.id) ?? null);
-        onBonus(`Compte de ${r.pseudo} supprimé${r.balance > 0 ? ` (${fmt(r.balance)} crédits perdus)` : ""}.`);
+        onBonus(`Compte de ${r.pseudo} supprimé${r.balance > 0 ? ` (${fmt(r.balance)} Ꞙ perdus)` : ""}.`);
       } else {
         await call("admin_set_admin", { token, player: p.id, admin: action.on });
         setPlayers((list) => list?.map((x) => (x.id === p.id ? { ...x, is_admin: action.on } : x)) ?? null);
@@ -502,7 +502,7 @@ function Players({
                         {p.balance > 0 && (
                           <>
                             {" "}
-                            Son solde de <b>{fmt(p.balance)} crédits</b> sera perdu.
+                            Son solde de <b>{fmt(p.balance)} Ꞙ</b> sera perdu.
                           </>
                         )}{" "}
                         Ses manches restent dans l'historique.
@@ -705,7 +705,7 @@ function AllHistory({
 }
 
 /** Libellé le plus long : il fixe la largeur de la 1re colonne de tous les tableaux du bilan (+ 1 espace). */
-const SUM_LABEL_SIZER = "Contributions au croupier\u00a0";
+const SUM_LABEL_SIZER = "Joués (passés en réel)\u00a0\u00a0\u00a0";
 
 /** Tableau à deux colonnes : libellé | montant. */
 function TotalsTable({ title, rows }: { title: string; rows: [string, number][] }) {
@@ -730,7 +730,7 @@ function TotalsTable({ title, rows }: { title: string; rows: [string, number][] 
 }
 
 /**
- * Onglet Bilan (1 crédit = 1 FCFA) : Orange Money, Mobile Money, Total et Solde.
+ * Onglet Bilan (montants en Ꞙ) : Orange Money, Mobile Money, Total, Commission, Bonus de premier dépôt et Solde.
  * Seuls les dépôts et retraits validés comptent.
  */
 function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved: number }) {
@@ -743,8 +743,13 @@ function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved
   const transfert = totals.transfer_fees ?? 0;
   // Total disponible = crédits de départ + bonus (+ recharges gratuites du prototype) + dépôts - retraits - frais de transfert.
   const disponible = b.starting + b.bonus + b.reloads + depots - retraits - transfert;
-  // Marge nette = contributions au croupier - frais de transfert.
-  const marge = totals.commissions - transfert;
+  // Bonus de premier dépôt payé par la plateforme (imputé sur la commission, cahier des charges § 7.3) :
+  // converti en argent réel + bonus misé passé en argent réel chez d'autres joueurs ou en commission.
+  const d = totals.deposit_bonus ?? null;
+  const bonusPaye = d ? d.converted + d.played : 0;
+  const commissionNette = totals.commissions - bonusPaye;
+  // Marge nette = commission nette - frais de transfert.
+  const marge = commissionNette - transfert;
   return (
     <section className="adm-sums" aria-label="Bilan">
       <TotalsTable
@@ -766,7 +771,7 @@ function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved
       <TotalsTable
         title="Total"
         rows={[
-          ["Crédits de départ", b.starting],
+          ["Soldes de départ", b.starting],
           ["Bonus", b.bonus],
           ...(b.reloads > 0 ? [["Recharges gratuites", b.reloads] as [string, number]] : []),
           ["Dépôt total", depots],
@@ -775,17 +780,37 @@ function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved
           ["Total disponible", disponible],
         ]}
       />
-      <TotalsTable title="Croupier" rows={[["Contributions au croupier", totals.commissions]]} />
+      <TotalsTable
+        title="Commission"
+        rows={[
+          ["Commissions", totals.commissions],
+          ["Bonus 1er dépôt payé", bonusPaye],
+          ["Commission nette", commissionNette],
+        ]}
+      />
+      {d && (
+        <TotalsTable
+          title={`Bonus 1er dépôt (${fmt(d.count)} joueur${d.count > 1 ? "s" : ""})`}
+          rows={[
+            ["Crédités", d.credited],
+            ["En cours", d.active],
+            ["Convertis", d.converted],
+            ["Joués (passés en réel)", d.played],
+            ["Expirés", d.expired],
+            ["Annulés par un retrait", d.cancelled],
+          ]}
+        />
+      )}
       <TotalsTable
         title="Solde"
         rows={[
           ["Marge nette", marge],
-          // = départ + bonus + dépôts - retraits - contributions : ce que les joueurs ont encore.
+          // = départ + bonus + dépôts - retraits - commissions + bonus 1er dépôt payé : l'argent réel des joueurs.
           ["Solde des joueurs", disponible - marge],
         ]}
       />
       <p className="muted small adm-sums-note">
-        Montants en FCFA, dépôts et retraits validés seulement.
+        Montants en Ꞙ, dépôts et retraits validés seulement. Le bonus en cours n'est pas de l'argent réel : il ne compte qu'une fois converti ou joué.
         {reserved > 0 && ` ${fmt(reserved)} en retraits en attente.`}
       </p>
     </section>

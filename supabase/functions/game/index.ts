@@ -1,6 +1,6 @@
 // Serveur de jeu FapFap (Supabase Edge Function, Deno).
 // Le serveur fait autorité : il mélange, distribue, garde les mains secrètes, valide chaque action
-// et applique les mouvements de crédits une seule fois par manche.
+// et applique les mouvements de solde une seule fois par manche.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import * as E from "./engine/index.ts";
 
@@ -17,7 +17,7 @@ const CORS = {
 /** Marge accordée au-delà du délai de jeu pour la latence réseau. */
 const GRACE_MS = 2000;
 
-const PLAYER_COLS = "id, pseudo, balance, table_id, avatar, is_admin, is_super_admin, has_login, auth_provider";
+const PLAYER_COLS = "id, pseudo, balance, bonus_balance, table_id, avatar, is_admin, is_super_admin, has_login, auth_provider, cgu_version";
 const TX_COLS = "id, kind, method, amount, fee, reference, account, status, refuse_reason, created_at";
 
 /** Limites par personne. Une partie normale fait moins de 30 appels par minute. */
@@ -52,7 +52,12 @@ class HttpError extends Error {
 interface Player {
   id: string;
   pseudo: string;
+  /** Argent réel (retirable). */
   balance: number;
+  /** Bonus de premier dépôt (jouable seulement). */
+  bonus_balance?: number;
+  /** Version des CGU acceptée (null : pas encore acceptées). */
+  cgu_version?: string | null;
   table_id: string | null;
   avatar: string | null;
   is_admin?: boolean;
@@ -82,6 +87,11 @@ interface TableRow {
   is_private?: boolean;
   password_hash?: string | null;
   created_by?: string | null;
+}
+
+/** Solde jouable : argent réel + bonus de premier dépôt. */
+function playable(p: Player | undefined): number {
+  return p ? E.playable(p.balance, p.bonus_balance ?? 0) : 0;
 }
 
 function json(body: unknown, status = 200) {
@@ -197,7 +207,48 @@ async function allowLogin(caller: string, pseudo: string): Promise<boolean> {
   return a.data === true && b.data === true;
 }
 
+/** Échéances des bonus de premier dépôt : vérifiées au plus une fois par minute par instance (et après chaque manche). */
+let lastBonusExpiry = 0;
+async function expireBonuses() {
+  if (Date.now() - lastBonusExpiry < 60_000) return;
+  lastBonusExpiry = Date.now();
+  const { error } = await db.rpc("bonus_expire_due");
+  if (error) console.error("bonus_expire_due", error.message);
+}
+
+/** Bonus de premier dépôt du joueur (null s'il n'en a jamais eu). */
+async function loadBonus(playerId: string): Promise<E.BonusInfo | null> {
+  const { data, error } = await db
+    .from("deposit_bonuses")
+    .select("status, initial, wagered, target, expires_at, converted")
+    .eq("player_id", playerId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  return {
+    status: data.status,
+    initial: Number(data.initial),
+    wagered: Number(data.wagered),
+    target: Number(data.target),
+    expiresAt: data.expires_at,
+    converted: data.converted == null ? null : Number(data.converted),
+  };
+}
+
+/** Derniers mouvements du solde bonus. */
+async function loadBonusMoves(playerId: string) {
+  const { data, error } = await db
+    .from("bonus_ledger")
+    .select("id, amount, wager, reason, table_id, round_no, created_at")
+    .eq("player_id", playerId)
+    .order("id", { ascending: false })
+    .limit(30);
+  if (error) throw error;
+  return data ?? [];
+}
+
 async function auth(token: unknown): Promise<Player> {
+  await expireBonuses();
   if (typeof token !== "string" || token.length < 32) throw new HttpError(401, "Session invalide, reconnectez-vous");
   const { data, error } = await db
     .from("players")
@@ -278,7 +329,7 @@ function publicData(t: TableRow, players: Record<string, Player>) {
     nextFirstPlayer: t.first_player,
     deadline: t.state.deadline,
     names: Object.fromEntries([...ids].map((id) => [id, players[id]?.pseudo ?? "?"])),
-    balances: Object.fromEntries([...ids].map((id) => [id, players[id]?.balance ?? 0])),
+    balances: Object.fromEntries([...ids].map((id) => [id, playable(players[id])])),
     avatars: Object.fromEntries([...ids].map((id) => [id, players[id]?.avatar ?? null])),
     round: publicRound(t.state.round),
     ready: t.state.ready?.ready ?? [],
@@ -307,7 +358,18 @@ async function commit(
   const next: TableRow = { ...t, ...change };
   // Les soldes publiés doivent refléter le règlement qui va être appliqué.
   const players = await loadPlayers([...new Set([...next.seats, ...(next.state.round?.players ?? [])])]);
-  for (const l of ledger) if (l.player_id && players[l.player_id]) players[l.player_id]!.balance += l.amount;
+  // Même répartition que commit_table : un paiement puise d'abord dans l'argent réel, un gain suit l'origine de la mise.
+  for (const l of ledger) {
+    const pl = l.player_id ? players[l.player_id] : undefined;
+    if (!pl) continue;
+    if (l.reason !== "manche") {
+      pl.balance += l.amount;
+      continue;
+    }
+    const part = E.splitRound({ [pl.id]: l.amount }, next.stake, { [pl.id]: { real: pl.balance, bonus: pl.bonus_balance ?? 0 } })[pl.id]!;
+    pl.balance += part.real;
+    pl.bonus_balance = (pl.bonus_balance ?? 0) + part.bonus;
+  }
   // Manche terminée par ce changement (règlement dans le journal) : on l'ajoute à l'historique.
   const r = next.state.round;
   const history = r?.result && ledger.some((l) => l.reason === "manche")
@@ -375,7 +437,7 @@ function afterRound(t: TableRow, round: E.RoundState): { change: Change; ledger:
  * sinon enregistre l'attente. Au départ, les joueurs non prêts passent la manche ; après 3 manches passées de suite, ils sont retirés.
  */
 function lobbyChange(t: TableRow, seats: string[], ready: E.ReadyState, players: Record<string, Player>, now = new Date()): { change: Change; ledger: Ledger } {
-  const eligible = seats.filter((id) => E.canPlay(players[id]?.balance ?? 0, t.stake));
+  const eligible = seats.filter((id) => E.canPlay(playable(players[id]), t.stake));
   const playing = E.playersToStart(ready, seats, eligible, now, GRACE_MS);
   if (!playing) {
     const waiting = { ...ready, expired: E.isExpired(ready, now, GRACE_MS) };
@@ -538,7 +600,7 @@ async function removeOldPhoto(old: string | null, current: string | null) {
 function viewOf(player: Player, { table: t, players }: Loaded) {
   const r = t.state.round;
   return {
-    me: { id: player.id, pseudo: player.pseudo, balance: players[player.id]?.balance ?? player.balance, avatar: players[player.id]?.avatar ?? player.avatar, is_admin: player.is_admin, is_super_admin: player.is_super_admin, has_login: player.has_login, auth_provider: player.auth_provider },
+    me: { id: player.id, pseudo: player.pseudo, balance: players[player.id]?.balance ?? player.balance, bonus_balance: players[player.id]?.bonus_balance ?? player.bonus_balance ?? 0, cgu_version: player.cgu_version ?? null, avatar: players[player.id]?.avatar ?? player.avatar, is_admin: player.is_admin, is_super_admin: player.is_super_admin, has_login: player.has_login, auth_provider: player.auth_provider },
     table: publicData(t, players),
     hand: r ? r.hands[player.id] ?? [] : [],
     legal: r ? E.legalCards(r, player.id) : [],
@@ -648,7 +710,15 @@ async function handle(body: Record<string, unknown>, caller: string) {
     }
     case "me": {
       const p = await auth(body.token);
-      return { me: p };
+      return { me: p, bonus: await loadBonus(p.id) };
+    }
+    case "accept_cgu": {
+      // Acceptation des CGU, exigée avant le premier dépôt.
+      const p = await auth(body.token);
+      if (body.version !== E.CGU_VERSION) throw new HttpError(400, "Les CGU ont changé : recharge la page pour lire la dernière version");
+      const { error } = await db.from("players").update({ cgu_version: E.CGU_VERSION, cgu_accepted_at: new Date().toISOString() }).eq("id", p.id);
+      if (error) throw error;
+      return { me: { ...p, cgu_version: E.CGU_VERSION } };
     }
     case "lobby": {
       // Salon : toutes les tables ouvertes (en attente ou en jeu), les plus récentes d'abord.
@@ -683,11 +753,11 @@ async function handle(body: Record<string, unknown>, caller: string) {
       ]);
       if (info.error) throw info.error;
       if (stats.error) throw stats.error;
-      return { me: p, profile: { createdAt: info.data.created_at, ...stats.data } };
+      return { me: p, profile: { createdAt: info.data.created_at, ...stats.data }, bonus: await loadBonus(p.id) };
     }
     case "reload": {
       const p = await auth(body.token);
-      if (p.balance >= E.STARTING_CREDITS) throw new HttpError(400, `Recharge possible seulement sous ${E.STARTING_CREDITS.toLocaleString("fr-FR")} crédits`);
+      if (p.balance >= E.STARTING_CREDITS) throw new HttpError(400, `Recharge possible seulement sous ${E.amountLabel(E.STARTING_CREDITS)}`);
       const amount = E.STARTING_CREDITS - p.balance;
       const { error } = await db.from("players").update({ balance: E.STARTING_CREDITS }).eq("id", p.id).eq("balance", p.balance);
       if (error) throw error;
@@ -702,7 +772,8 @@ async function handle(body: Record<string, unknown>, caller: string) {
       ]);
       if (txs.error) throw txs.error;
       if (accounts.error) throw accounts.error;
-      return { me: p, transactions: txs.data, accounts: accounts.data };
+      const [bonus, bonusMoves] = await Promise.all([loadBonus(p.id), loadBonusMoves(p.id)]);
+      return { me: p, transactions: txs.data, accounts: accounts.data, bonus, bonusMoves };
     }
     case "deposit":
     case "withdraw": {
@@ -716,6 +787,21 @@ async function handle(body: Record<string, unknown>, caller: string) {
       };
       const problem = E.checkRequest(kind, req, p.balance);
       if (problem) throw new HttpError(400, problem);
+      // CGU acceptées avant tout dépôt (cahier des charges du 14/12/2026).
+      if (kind === "depot" && p.cgu_version !== E.CGU_VERSION) {
+        throw new HttpError(400, "Lis et accepte les conditions générales d'utilisation avant ton dépôt", "cgu_required");
+      }
+      // Un retrait avant la conversion annule le bonus : le joueur doit l'avoir confirmé.
+      let bonusCancelled = false;
+      if (kind === "retrait") {
+        const bonus = await loadBonus(p.id);
+        if (bonus?.status === "actif") {
+          if (body.cancel_bonus !== true) {
+            throw new HttpError(409, `Ce retrait annulera ton bonus en cours (${E.amountLabel(p.bonus_balance ?? 0)}). Confirme pour continuer.`, "bonus_actif");
+          }
+          bonusCancelled = true;
+        }
+      }
       if (kind === "retrait" && p.table_id) throw new HttpError(400, "Quitte ta table avant de demander un retrait");
       // Un joueur qui a quitté une manche en cours lui doit encore sa part : pas de retrait avant la fin de la manche,
       // sinon le règlement ferait passer son solde sous zéro et bloquerait la table.
@@ -737,7 +823,7 @@ async function handle(body: Record<string, unknown>, caller: string) {
         if (m.includes("reference_deja_utilisee")) throw new HttpError(400, "Cette référence de transfert a déjà été utilisée");
         throw error;
       }
-      return { me: { ...p, balance: data.balance }, transaction: data.transaction };
+      return { me: { ...p, balance: data.balance, bonus_balance: bonusCancelled ? 0 : p.bonus_balance }, transaction: data.transaction };
     }
     case "cancel_transaction": {
       const p = await auth(body.token);
@@ -755,7 +841,7 @@ async function handle(body: Record<string, unknown>, caller: string) {
         db.from("transactions").select(cols).eq("status", "en_attente").order("created_at", { ascending: true }).limit(200),
         db.from("transactions").select(cols).neq("status", "en_attente").order("processed_at", { ascending: false }).limit(50),
         db.from("payment_accounts").select("method, account, ussd, note"),
-        // Vue créée avec le schéma initial : somme des soldes et des commissions du croupier.
+        // Vue créée avec le schéma initial : somme des soldes (argent réel) et des commissions.
         db.from("caisses").select("soldes_joueurs, caisse_croupier").single(),
         db.from("players").select("id", { count: "exact", head: true }),
       ]);
@@ -781,13 +867,28 @@ async function handle(body: Record<string, unknown>, caller: string) {
           if ((data ?? []).length < 1000) break;
         }
         // Vue de la migration 20261208010000 ; tant qu'elle n'est pas collée, le tableau Bonus reste vide.
-        const bonus = await db.from("caisses_bonus").select("credits_depart, bonus, recharges").maybeSingle();
+        const [bonus, depot] = await Promise.all([
+          db.from("caisses_bonus").select("credits_depart, bonus, recharges").maybeSingle(),
+          // Vue de la migration 20261214010000 (bonus de premier dépôt).
+          db.from("caisses_bonus_depot").select("credite, nombre, en_cours, converti, joue, expire, annule").maybeSingle(),
+        ]);
         totals = {
           methods: moyens,
           transfer_fees: transferFees,
           bonus: bonus.error || !bonus.data
             ? null
             : { starting: Number(bonus.data.credits_depart), bonus: Number(bonus.data.bonus), reloads: Number(bonus.data.recharges) },
+          deposit_bonus: depot.error || !depot.data
+            ? null
+            : {
+                credited: Number(depot.data.credite),
+                count: Number(depot.data.nombre),
+                active: Number(depot.data.en_cours),
+                converted: Number(depot.data.converti),
+                played: Number(depot.data.joue),
+                expired: Number(depot.data.expire),
+                cancelled: Number(depot.data.annule),
+              },
           commissions: Number(caisses.data?.caisse_croupier ?? 0),
           players_balance: Number(caisses.data?.soldes_joueurs ?? 0),
           players: nbPlayers.count ?? 0,
@@ -844,7 +945,7 @@ async function handle(body: Record<string, unknown>, caller: string) {
     case "admin_bonus": {
       const admin = await requireAdmin(body.token);
       const amount = Number(body.amount);
-      if (!BONUS_AMOUNTS.includes(amount)) throw new HttpError(400, "Bonus possible : 100 ou 200 crédits");
+      if (!BONUS_AMOUNTS.includes(amount)) throw new HttpError(400, "Bonus possible : 100 ou 200 Ꞙ");
       const { data, error } = await db.rpc("admin_bonus", { p_player: String(body.player ?? ""), p_amount: amount, p_admin: admin.id });
       if (error) {
         if (String(error.message).includes("joueur_introuvable") || error.code === "22P02") throw new HttpError(400, "Joueur introuvable");
@@ -992,7 +1093,7 @@ async function handle(body: Record<string, unknown>, caller: string) {
       }
       if (!E.isValidStake(stake)) throw new HttpError(400, "Mise invalide");
       if (!E.isValidCapacity(capacity)) throw new HttpError(400, "Une table accepte 2, 3 ou 4 joueurs");
-      if (!E.canPlay(p.balance, stake)) throw new HttpError(400, "Solde insuffisant, recharger");
+      if (!E.canPlay(playable(p), stake)) throw new HttpError(400, "Solde insuffisant, recharger");
       if (await engagedTable(p.id)) throw new HttpError(400, "Terminez d'abord votre manche en cours");
       await leaveCurrent(p);
       if (!isPrivate) {
@@ -1030,7 +1131,7 @@ async function handle(body: Record<string, unknown>, caller: string) {
         if (allowed !== true) throw new HttpError(429, "Trop d'essais. Réessaie dans 15 minutes.");
         if (!(await verifyPassword(given, t.password_hash ?? ""))) throw new HttpError(403, "Mot de passe de la table incorrect", "table_password");
       }
-      if (!E.canPlay(p.balance, t.stake)) throw new HttpError(400, "Solde insuffisant, recharger");
+      if (!E.canPlay(playable(p), t.stake)) throw new HttpError(400, "Solde insuffisant, recharger");
       const engaged = await engagedTable(p.id);
       if (engaged && engaged !== t.id) throw new HttpError(400, "Terminez d'abord votre manche en cours");
       await leaveCurrent(p);
@@ -1049,8 +1150,8 @@ async function handle(body: Record<string, unknown>, caller: string) {
       if (!t.seats.includes(p.id)) throw new HttpError(403, "Vous n'êtes pas assis à cette table");
       if (roundActive(t)) throw new HttpError(400, "Une manche est déjà en cours");
       const players = await loadPlayers(t.seats);
-      if (!E.canPlay(players[p.id]?.balance ?? 0, t.stake)) throw new HttpError(400, "Solde insuffisant : il faut au moins 2 × la mise");
-      const eligible = t.seats.filter((id) => E.canPlay(players[id]?.balance ?? 0, t.stake));
+      if (!E.canPlay(playable(players[p.id]), t.stake)) throw new HttpError(400, "Solde insuffisant : il faut au moins 2 × la mise");
+      const eligible = t.seats.filter((id) => E.canPlay(playable(players[id]), t.stake));
       if (eligible.length < E.MIN_PLAYERS) {
         throw new HttpError(400, "Il faut au moins 2 joueurs avec un solde d'au moins 2 × la mise");
       }

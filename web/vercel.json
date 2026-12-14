@@ -27,6 +27,10 @@
     {
       "source": "/confidentialite",
       "destination": "/confidentialite.html"
+    },
+    {
+      "source": "/cgu",
+      "destination": "/cgu.html"
     }
   ],
   "headers": [

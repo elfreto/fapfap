@@ -1,3 +1,7 @@
+/* Unité Ꞙ (U+A798) : seule ce caractère vient de Noto Sans (licence SIL OFL 1.1), les autres restent en police système. */
+@font-face { font-family: "FapUnite"; src: url("/fonts/fapfap-unite-400.woff2") format("woff2"); font-weight: 100 599; unicode-range: U+A798; font-display: swap; }
+@font-face { font-family: "FapUnite"; src: url("/fonts/fapfap-unite-700.woff2") format("woff2"); font-weight: 600 900; unicode-range: U+A798; font-display: swap; }
+
 :root {
   --felt: #0f5132;
   --felt-dark: #0a3a24;
@@ -22,7 +26,7 @@
     radial-gradient(circle at 100% 70%, #3a000622, transparent 40%),
     linear-gradient(180deg, #120507, #070203 55%, #000);
   color-scheme: dark;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: "FapUnite", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -278,7 +282,7 @@ input, select { font: inherit; padding: 10px 12px; border-radius: 10px; border: 
 /* Cartes : la carte la plus récente recouvre le tiers de la précédente */
 .card { position: relative; flex: none; background: linear-gradient(160deg, #fff, #f3f1ea); border-radius: 8px; border: 1px solid #0003; box-shadow: 0 2px 6px #0006; display: grid; place-items: center; padding: 0; transition: transform 0.12s ease, box-shadow 0.12s ease; }
 .card.red { color: var(--red); }
-.card-svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: currentColor; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.card-svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: currentColor; font-family: "FapUnite", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 .cs-rank { font-size: 32px; font-weight: 600; }
 .cs-suit { font-size: 24px; }
 .cs-big { font-size: 58px; }
@@ -814,3 +818,27 @@ button.card { cursor: pointer; }
 .salon-stake.free { background: radial-gradient(circle at 35% 30%, #3a3a3a, #121212 60%, #000); border: 1px solid #ff2d3a; }
 .salon-stake.free b { font-size: 0.85rem; }
 .salon-stake.free small { font-size: 0.55rem; }
+
+/* Bonus de premier dépôt et CGU (14/12/2026) */
+.tx-unit { font-size: 0.6em; color: #ff6b72; font-weight: 800; }
+.bonus-card h2 { margin: 0; }
+.bonus-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.bonus-offer { border-color: #b0101c; background: radial-gradient(ellipse at 100% 0%, #b0101c55, transparent 60%), linear-gradient(var(--navy-1), var(--navy-2)); }
+.bonus-offer p { margin: 0; }
+.bonus-gauge { height: 10px; border-radius: 999px; background: #ffffff14; border: 1px solid #ffffff22; overflow: hidden; }
+.bonus-gauge span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #6d0008, #ff2d3a); }
+.tx-status.bonus-actif { background: #5c1a1a; color: #ffb4b8; }
+.tx-status.bonus-converti { background: #14532d; color: #86efac; }
+.tx-status.bonus-expire, .tx-status.bonus-annule { background: #ffffff1f; color: var(--muted); }
+.bonus-warn { margin: 0; padding: 8px 12px; border-radius: 12px; background: #5c4810; color: #ffe39a; font-size: 0.85rem; }
+.bonus-preview { margin: 0; padding: 8px 12px; border-radius: 12px; background: #b0101c33; border: 1px solid #b0101c; font-size: 0.9rem; }
+.bonus-moves summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; }
+.tx-amt.up { color: #6ee7a0; }
+.tx-amt.down { color: #ff8a90; }
+.cgu-check { display: flex; gap: 10px; align-items: flex-start; font-size: 0.88rem; line-height: 1.4; cursor: pointer; }
+.cgu-check input { width: 20px; height: 20px; flex: none; margin: 1px 0 0; accent-color: var(--accent); }
+.cgu-check a { color: #ff6b72; }
+.bonus-cancel { padding: 10px 12px; border-radius: 12px; background: #5c1a1a66; border: 1px solid #5c1a1a; }
+.home-bonus { display: block; font-size: 0.75rem; color: #ffb4b8 !important; }
+.tx-proto a { color: var(--muted); }
+.tx-amt.zero { color: var(--muted); }

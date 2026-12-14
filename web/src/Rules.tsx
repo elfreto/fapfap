@@ -62,7 +62,7 @@ function RulesBody() {
           <li>Victoire simple : chaque adversaire paie 1 × la mise.</li>
           <li>Korat (gagner le 5e pli avec un 3) : chaque adversaire paie 2 × la mise.</li>
           <li>Il faut au moins 2 × la mise pour jouer une manche.</li>
-          <li>Le croupier prélève 10 % de ce que le vainqueur reçoit.</li>
+          <li>La plateforme prélève une commission de 8 % sur le gain du vainqueur (jamais sur sa mise, qui lui est rendue).</li>
         </ul>
         <h3>Victoires spéciales (dès la distribution, de la plus forte à la plus faible)</h3>
         <ol>
@@ -93,7 +93,20 @@ function RulesBody() {
             qui ont abandonné ensuite paient 2 × la mise.
           </li>
         </ul>
-        <p className="muted">Les crédits sont virtuels : ils n'ont aucune valeur et ne peuvent pas être échangés contre de l'argent.</p>
+        <h3>Bonus de premier dépôt</h3>
+        <ul>
+          <li>Ton premier dépôt (dès 500 Ꞙ) est doublé en bonus, jusqu'à 2 000 Ꞙ. Le bonus se joue mais ne se retire pas.</li>
+          <li>Chaque mise puise d'abord dans ton argent réel, puis dans ton bonus. Un gain suit l'origine de ta mise.</li>
+          <li>Quand tu as misé 30 fois le bonus en 15 jours, ton solde bonus passe en argent réel (au plus 10 fois le bonus).</li>
+          <li>Sinon il expire. Un retrait avant la conversion annule le bonus.</li>
+        </ul>
+        <p className="muted">
+          Détails dans les{" "}
+          <a href="/cgu" target="_blank" rel="noopener">
+            conditions générales d'utilisation
+          </a>
+          .
+        </p>
     </>
   );
 }

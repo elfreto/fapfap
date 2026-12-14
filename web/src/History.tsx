@@ -127,7 +127,7 @@ export function HistoryList({
                   </li>
                 ))}
               </ul>
-              {r.commission > 0 && <div className="hist-fee">Commission du croupier : {fmt(r.commission)}</div>}
+              {r.commission > 0 && <div className="hist-fee">Commission : {fmt(r.commission)} Ꞙ</div>}
               {r.replay_v ? (
                 <button type="button" className="hist-replay" onClick={() => setReplaying(r)}>
                   ▶ Revoir la manche

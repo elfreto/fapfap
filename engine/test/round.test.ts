@@ -69,7 +69,7 @@ describe("déroulement d'une manche à 3 joueurs", () => {
     s = playCard(s, "C", c("black", 8));
     s = playCard(s, "A", c("black", 5));
     expect(s.result).toMatchObject({ winner: "B", reason: "fifth_trick", payout: "simple" });
-    expect(s.result!.settlement.net).toEqual({ A: -100, B: 180, C: -100 });
+    expect(s.result!.settlement.net).toEqual({ A: -100, B: 184, C: -100 });
     expect(s.turn).toBeNull();
     expectRule(() => playCard(s, "A", c("zing", 9)), "round_finished");
   });
@@ -145,7 +145,7 @@ describe("victoire avec un 3 au 5e pli (Korat)", () => {
   it("chaque adversaire paie 2 × la mise", () => {
     const s = playKorat(startRound({ stake: 100, players: ["A", "B"], hands: { A: A2, B: B2 } }));
     expect(s.result).toMatchObject({ winner: "A", payout: "korat", winningCard: { suit: "zing", rank: 3 } });
-    expect(s.result!.settlement.net).toEqual({ A: 180, B: -200 });
+    expect(s.result!.settlement.net).toEqual({ A: 184, B: -200 });
   });
 
   it("l'abandonnant ne paie que 1 × la mise même en cas de Korat", () => {
@@ -157,7 +157,7 @@ describe("victoire avec un 3 au 5e pli (Korat)", () => {
     s = abandon(s, "C");
     s = playKorat(s);
     expect(s.result!.settlement.paidBy).toEqual({ B: 200, C: 100 });
-    expect(s.result!.settlement.net).toEqual({ A: 270, B: -200, C: -100 });
+    expect(s.result!.settlement.net).toEqual({ A: 276, B: -200, C: -100 });
   });
 });
 
@@ -172,7 +172,7 @@ describe("abandon et minuteur", () => {
       "A",
     );
     expect(s.result).toMatchObject({ winner: "B", reason: "last_standing", payout: "simple" });
-    expect(s.result!.settlement.net).toEqual({ A: -500, B: 450 });
+    expect(s.result!.settlement.net).toEqual({ A: -500, B: 460 });
   });
 
   it("un joueur qui n'a pas la main peut abandonner : le pli continue sans lui", () => {
@@ -216,7 +216,7 @@ describe("abandon et minuteur", () => {
     let s = abandon(round3(), "B");
     s = abandon(s, "A");
     expect(s.result).toMatchObject({ winner: "C", reason: "last_standing" });
-    expect(s.result!.settlement.net).toEqual({ A: -100, B: -100, C: 180 });
+    expect(s.result!.settlement.net).toEqual({ A: -100, B: -100, C: 184 });
   });
 });
 
@@ -261,7 +261,7 @@ describe("fenêtre d'abandon et paiements selon le moment", () => {
     let s = playCard(toThirdTrick(["A", "B"]), "A", c("zing", 9));
     s = timeout(s, "B");
     expect(s.result).toMatchObject({ winner: "A", reason: "last_standing" });
-    expect(s.result!.settlement.net).toEqual({ A: 180, B: -200 });
+    expect(s.result!.settlement.net).toEqual({ A: 184, B: -200 });
   });
 
   it("abandon tardif puis Korat : l'abandonnant paie 2 × la mise", () => {
