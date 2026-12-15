@@ -872,5 +872,3 @@ button.card { cursor: pointer; }
 .personal-form label { margin-top: 4px; }
 .personal-form .btn { margin-top: 8px; }
 .personal-ok { margin: 0; color: #3ddc84; font-weight: 700; }
-.home-legal { display: grid; gap: 0; padding-bottom: 8px; }
-.home-legal .legal-link { margin-top: 8px; }
