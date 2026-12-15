@@ -52,7 +52,7 @@ interface Player {
   pseudo: string;
   /** Argent réel (retirable). */
   balance: number;
-  /** Bonus de premier dépôt (jouable seulement). */
+  /** Bonus bloqués (jamais misés, passent en argent réel après 30 manches en 7 jours). */
   bonus_balance?: number;
   /** Version des CGU acceptée (null : pas encore acceptées). */
   cgu_version?: string | null;
@@ -87,7 +87,7 @@ interface TableRow {
   created_by?: string | null;
 }
 
-/** Solde jouable : argent réel + bonus de premier dépôt. */
+/** Solde jouable : argent réel seulement (bonus bloqué, LeCerf 15/12/2026). */
 function playable(p: Player | undefined): number {
   return p ? E.playable(p.balance, p.bonus_balance ?? 0) : 0;
 }
@@ -128,7 +128,10 @@ function allowCall(who: string): boolean {
 
 /** Adresse du joueur, hachée : elle ne sert qu'à compter. */
 async function callerKey(req: Request): Promise<string> {
-  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0]!.trim() || "inconnue";
+  // Adresse posée par Cloudflare (non falsifiable par le client) ; le 1er élément de x-forwarded-for, lui,
+  // peut être choisi par le client et servait à contourner les limites d'inscription et de connexion.
+  const forwarded = (req.headers.get("x-forwarded-for") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  const ip = req.headers.get("cf-connecting-ip")?.trim() || req.headers.get("x-real-ip")?.trim() || forwarded[forwarded.length - 1] || "inconnue";
   return (await sha256(`fapfap:${ip}`)).slice(0, 24);
 }
 
@@ -366,17 +369,10 @@ async function commit(
   const next: TableRow = { ...t, ...change };
   // Les soldes publiés doivent refléter le règlement qui va être appliqué.
   const players = await loadPlayers([...new Set([...next.seats, ...(next.state.round?.players ?? [])])]);
-  // Même répartition que commit_table : un paiement puise d'abord dans l'argent réel, un gain suit l'origine de la mise.
+  // Même règle que commit_table : le bonus est bloqué, mises et gains ne touchent que l'argent réel.
   for (const l of ledger) {
     const pl = l.player_id ? players[l.player_id] : undefined;
-    if (!pl) continue;
-    if (l.reason !== "manche") {
-      pl.balance += l.amount;
-      continue;
-    }
-    const part = E.splitRound({ [pl.id]: l.amount }, next.stake, { [pl.id]: { real: pl.balance, bonus: pl.bonus_balance ?? 0 } })[pl.id]!;
-    pl.balance += part.real;
-    pl.bonus_balance = (pl.bonus_balance ?? 0) + part.bonus;
+    if (pl) pl.balance += l.amount;
   }
   // Manche terminée par ce changement (règlement dans le journal) : on l'ajoute à l'historique.
   const r = next.state.round;
@@ -692,7 +688,8 @@ async function handle(body: Record<string, unknown>, caller: string) {
       const { data: u, error: authError } = await db.auth.getUser(accessToken);
       if (authError || !u.user) throw new HttpError(401, "Connexion Google ou Facebook refusée, réessaie");
       const provider = u.user.app_metadata?.provider;
-      if (provider !== "google" && provider !== "facebook") throw new HttpError(400, "Mode de connexion non pris en charge");
+      // Facebook retiré le 06/12/2026 (PR #46) : seul Google est accepté.
+      if (provider !== "google") throw new HttpError(400, "Mode de connexion non pris en charge");
       const { data: existing, error: findError } = await db.from("players").select("id").eq("auth_user_id", u.user.id).maybeSingle();
       if (findError) throw findError;
       if (existing) return await openSession(existing.id);
@@ -715,6 +712,13 @@ async function handle(body: Record<string, unknown>, caller: string) {
         return { token, me: data };
       }
       throw new HttpError(500, "Impossible de choisir un pseudo, réessaie");
+    }
+    case "logout": {
+      // Déconnexion : le jeton est remplacé côté serveur, l'ancien ne sert plus à rien (même copié ailleurs).
+      const p = await auth(body.token);
+      const { error } = await db.from("players").update({ token_hash: await sha256(randomToken()) }).eq("id", p.id);
+      if (error) throw error;
+      return { ok: true };
     }
     case "me": {
       const p = await auth(body.token);
@@ -839,7 +843,7 @@ async function handle(body: Record<string, unknown>, caller: string) {
         const bonus = (await loadBonuses(p.id)).bonuses.find((b) => b.status === "actif"); // au moins un bonus en cours
         if (bonus) {
           if (body.cancel_bonus !== true) {
-            throw new HttpError(409, `Ce retrait annulera tes bonus en cours (${E.amountLabel(p.bonus_balance ?? 0)}). Confirme pour continuer.`, "bonus_actif");
+            throw new HttpError(409, `Ce retrait annulera tes bonus bloqués (${E.amountLabel(p.bonus_balance ?? 0)}). Confirme pour continuer.`, "bonus_actif");
           }
           bonusCancelled = true;
         }
@@ -1017,6 +1021,12 @@ async function handle(body: Record<string, unknown>, caller: string) {
       if (reason !== null) {
         const problem = E.checkRefuseReason(reason);
         if (problem) throw new HttpError(400, problem);
+      }
+      // Un administrateur secondaire ne traite jamais ses propres demandes (sinon il pourrait valider un faux dépôt pour lui-même).
+      if (!admin.is_super_admin) {
+        const { data: tx, error: txError } = await db.from("transactions").select("player_id").eq("id", Number(body.id)).maybeSingle();
+        if (txError) throw txError;
+        if (tx?.player_id === admin.id) throw new HttpError(403, "Tu ne peux pas traiter ta propre demande : l'administrateur principal s'en charge");
       }
       const { data, error } = await db.rpc("admin_close_transaction", { p_id: Number(body.id), p_status: status, p_admin: admin.id, p_reason: reason });
       if (error) {

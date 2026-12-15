@@ -229,6 +229,8 @@ export function App() {
           setMe(r.me);
         }}
         onLogout={() => {
+          // Le serveur invalide aussi le jeton (sans attendre : la déconnexion locale se fait dans tous les cas).
+          if (token) call("logout", { token }).catch(() => undefined);
           saveToken(null);
           setToken(null);
           setMe(null);

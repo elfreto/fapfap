@@ -2,6 +2,8 @@ import { useState } from "react";
 import {
   ACTIVITY_BONUSES,
   BONUS_CAP,
+  BONUS_DAYS,
+  BONUS_ROUNDS,
   BONUS_MIN_DEPOSIT,
   BONUS_STATUS_LABELS,
   type BonusInfo,
@@ -9,6 +11,7 @@ import {
   WIN_STATUSES,
   bonusKindLabel,
   bonusKindReason,
+  bonusMinStake,
   bonusWarning,
   timeLeftLabel,
   winStatus,
@@ -21,8 +24,8 @@ const dateFmt = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-dig
 
 const MOVE_LABELS: Record<BonusMove["reason"], string> = {
   credit: "Bonus accepté",
-  manche: "Manche",
-  conversion: "Conversion en argent réel",
+  manche: "Manche comptée",
+  conversion: "Bonus débloqué (argent réel)",
   expiration: "Bonus expiré",
   annulation: "Bonus annulé (retrait)",
 };
@@ -47,7 +50,7 @@ export function WinStatusLine({ wins }: { wins: number }) {
 }
 
 /**
- * Bonus du joueur : bonus à accepter ou refuser, bonus en cours (jauge des mises, temps restant),
+ * Bonus du joueur : bonus à accepter ou refuser, bonus bloqués (jauge des manches, temps restant),
  * bonus passés, paliers à venir et mouvements du solde bonus.
  */
 export function BonusSection({
@@ -100,8 +103,9 @@ export function BonusSection({
             <span className="tx-status bonus-propose">{amt(b.initial)}</span>
           </div>
           <p className="tx-hint">
-            {amt(b.initial)} de bonus {bonusKindReason(b.kind)}. Valable 15 jours après acceptation ; à {fmt(b.target)} de mises il passe en argent réel. Un
-            retrait avant l'annule.
+            {amt(b.initial)} de bonus {bonusKindReason(b.kind)}. Il reste bloqué (il ne sert pas à miser) et passe en argent réel quand tu
+            joues {BONUS_ROUNDS} manches à {amt(bonusMinStake(b.initial))} de mise ou plus dans les {BONUS_DAYS} jours après l'acceptation. Un retrait avant
+            l'annule.
           </p>
           {refusing === b.id ? (
             <div className="bonus-buttons">
@@ -142,9 +146,10 @@ export function BonusSection({
               Ton premier dépôt (dès {amt(BONUS_MIN_DEPOSIT)}) donne droit à un bonus de <b>100 %</b>, jusqu'à <b>{amt(BONUS_CAP)}</b>.{" "}
             </>
           ) : (
-            "Aucun bonus en cours. "
+            "Aucun bonus bloqué. "
           )}
-          Le bonus se joue mais ne se retire pas.
+          Le bonus reste bloqué : il ne sert pas à miser et se débloque après {BONUS_ROUNDS} manches payantes en {BONUS_DAYS} jours (mise d'au moins 10 % du
+          bonus).
         </p>
       )}
 
@@ -182,7 +187,7 @@ export function BonusSection({
 
       {moves.length > 0 && (
         <details className="bonus-moves">
-          <summary>Mouvements du solde bonus</summary>
+          <summary>Mouvements des bonus</summary>
           <ul className="tx-list">
             {moves.map((m) => (
               <li key={m.id}>
@@ -192,7 +197,6 @@ export function BonusSection({
                     {m.reason === "manche" && m.round_no ? ` n°${m.round_no}` : ""}
                   </b>
                   <span className="tx-date">{dateFmt.format(new Date(m.created_at)).replace(",", "")}</span>
-                  {m.wager > 0 && <span className="tx-ref">Mise comptée : {fmt(m.wager)}</span>}
                 </div>
                 <span className={`tx-amt ${m.amount > 0 ? "up" : m.amount < 0 ? "down" : "zero"}`}>
                   {m.amount > 0 ? "+" : ""}
@@ -225,19 +229,19 @@ function ActiveBonus({ bonus }: { bonus: BonusInfo }) {
         <span>Solde bonus</span>
         <b>{amt(bonus.balance ?? 0)}</b>
       </div>
-      <div className="bonus-gauge" role="progressbar" aria-valuemin={0} aria-valuemax={bonus.target} aria-valuenow={bonus.wagered} aria-label="Mises cumulées">
+      <div className="bonus-gauge" role="progressbar" aria-valuemin={0} aria-valuemax={bonus.target} aria-valuenow={bonus.wagered} aria-label="Manches jouées">
         <span style={{ width: `${pct}%` }} />
       </div>
       <div className="tx-row small">
         <span>
-          Mises : {fmt(bonus.wagered)} / {fmt(bonus.target)}
+          Manches : {fmt(bonus.wagered)} / {fmt(bonus.target)}
         </span>
         {bonus.expiresAt && <span>Reste {timeLeftLabel(bonus.expiresAt)}</span>}
       </div>
       {warning && <p className="bonus-warn">{warning}</p>}
       <p className="tx-hint">
-        Bonus de {amt(bonus.initial)}. À {fmt(bonus.target)} de mises, le solde de ce bonus passe en argent réel (au plus {amt(bonus.initial * 10)}). Un retrait
-        avant annule les bonus en cours.
+        Bonus bloqué de {amt(bonus.initial)} : il ne sert pas à miser. À {fmt(bonus.target)} manches jouées avant l'échéance avec une mise d'au moins{" "}
+        {amt(bonusMinStake(bonus.initial))}, il passe en argent réel. Un retrait avant annule les bonus bloqués.
       </p>
     </div>
   );
