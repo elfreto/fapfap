@@ -4,6 +4,8 @@
 Usage : python3 scripts/build-site.py   (puis committer les fichiers site/*.html produits).
 Les textes des pages sont ici ; les styles sont dans site/assets/site.css.
 """
+import hashlib
+import re
 from pathlib import Path
 
 SITE = Path(__file__).resolve().parent.parent / "site"
@@ -130,7 +132,7 @@ FAQ_JEU = [
 ]
 FAQ_BONUS = [
     ("Le bonus est-il ajouté automatiquement ?", "Non, il t'est proposé dans l'appli. Tu choisis de l'accepter ou de le refuser."),
-    ("Puis-je retirer mon bonus tout de suite ?", "Non. Il est bloqué jusqu'à ce que tu joues 30 manches, misées à au moins 10 % du bonus (50 Ꞙ minimum), dans les 7 jours qui suivent son acceptation ; il passe alors en argent réel."),
+    ("Puis-je retirer mon bonus tout de suite ?", "Non. Il est bloqué jusqu'à ce que tu joues 30 manches, misées à au moins 10 % du bonus, dans les 7 jours qui suivent son acceptation ; il est alors débloqué."),
     ("Que se passe-t-il si je fais un retrait ?", "Les bonus pas encore convertis sont annulés."),
     ("Les parties gratuites comptent-elles ?", "Non. Les paliers d'activité ne comptent pas les manches jouées gratuitement."),
 ]
@@ -292,9 +294,9 @@ BONUS = f"""
 </div>
 <div class="grid grid--4">
 <article class="card"><span class="step">1</span><h3>Accepte le bonus</h3><p>Il s'affiche dans l'appli. Accepte-le ou refuse-le. Plusieurs bonus peuvent être en cours en même temps.</p></article>
-<article class="card"><span class="step">2</span><h3>Il reste bloqué</h3><p>Le bonus ne sert pas à miser et ne se retire pas. Tes mises sont toujours en argent réel.</p></article>
-<article class="card"><span class="step">3</span><h3>Joue 30 manches</h3><p>30 manches en 7 jours, misées à au moins 10 % du bonus (50 Ꞙ minimum). Sinon le bonus expire.</p></article>
-<article class="card"><span class="step">4</span><h3>Il devient réel</h3><p>Tout le bonus passe en argent réel et peut être retiré.</p></article>
+<article class="card"><span class="step">2</span><h3>Il reste bloqué</h3><p>Le bonus ne sert pas à miser et ne se retire pas.</p></article>
+<article class="card"><span class="step">3</span><h3>Joue 30 manches</h3><p>30 manches en 7 jours, misées à au moins 10 % du bonus. Sinon le bonus expire.</p></article>
+<article class="card"><span class="step">4</span><h3>Il est débloqué</h3><p>Tout le bonus est débloqué et peut être retiré.</p></article>
 </div>
 <p class="center muted" style="margin-top: 32px">Une question sur les bonus ? <a href="/faq">Consulte la FAQ</a>.</p>
 </div>
@@ -343,7 +345,25 @@ PAGES = {
             "Toutes les réponses aux questions sur FapFap : jouer sans télécharger, jouer entre amis, parties gratuites, règles et bonus.", FAQ),
 }
 
+def versioned(html: str) -> str:
+    """Ajoute ?v=<empreinte du fichier> aux fichiers locaux de /assets (CSS, JS, images).
+
+    Les fichiers de /assets sont gardés 7 jours en cache par le navigateur : sans ce numéro, un visiteur
+    revenu après une mise à jour gardait l'ancien site.css avec les nouvelles pages (affichage cassé).
+    """
+
+    def add(m: re.Match) -> str:
+        path = m.group(2)
+        f = SITE / path.lstrip("/")
+        if not f.is_file():
+            return m.group(0)
+        v = hashlib.sha256(f.read_bytes()).hexdigest()[:10]
+        return f'{m.group(1)}="{path}?v={v}"'
+
+    return re.sub(r'\b(src|href)="(/assets/(?!fonts/)[^"?#]+)"', add, html)
+
+
 if __name__ == "__main__":
     for slug, (title, desc, body) in PAGES.items():
-        (SITE / f"{slug}.html").write_text(page(slug, title, desc, body), encoding="utf-8")
+        (SITE / f"{slug}.html").write_text(versioned(page(slug, title, desc, body)), encoding="utf-8")
         print("écrit", f"site/{slug}.html")
