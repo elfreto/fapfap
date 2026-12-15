@@ -1,6 +1,6 @@
 # Site vitrine FapFap
 
-Deux pages statiques (aucune compilation) : `index.html` (Accueil) et `bonus.html` (Bonus, servie sur `/bonus`).
+Trois pages statiques (aucune compilation) : `index.html` (Accueil), `bonus.html` (`/bonus`) et `faq.html` (`/faq`, toutes les questions).
 L'appli de jeu est sur https://jouer.fapfap.fr ; tous les boutons « Jouer » y mènent.
 
 - Styles communs, polices et images : `assets/`. Polices hébergées ici (Inter, licence OFL dans `assets/fonts/`), aucun appel à un service tiers.
