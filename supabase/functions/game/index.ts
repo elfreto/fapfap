@@ -770,12 +770,36 @@ async function handle(body: Record<string, unknown>, caller: string) {
     case "profile": {
       const p = await auth(body.token);
       const [info, stats] = await Promise.all([
-        db.from("players").select("created_at").eq("id", p.id).single(),
+        db.from("players").select("created_at, full_name, birth_date, phone, email").eq("id", p.id).single(),
         db.rpc("player_stats", { p_player: p.id }),
       ]);
       if (info.error) throw info.error;
       if (stats.error) throw stats.error;
-      return { me: p, profile: { createdAt: info.data.created_at, ...stats.data }, ...(await loadBonuses(p.id)) };
+      const personal: E.PersonalInfo = {
+        fullName: info.data.full_name ?? null,
+        birthDate: info.data.birth_date ?? null,
+        phone: info.data.phone ?? null,
+        email: info.data.email ?? null,
+      };
+      return { me: p, profile: { createdAt: info.data.created_at, ...stats.data }, personal, ...(await loadBonuses(p.id)) };
+    }
+    case "save_personal": {
+      // Informations personnelles du Profil (facultatives, contrôlées ici).
+      const p = await auth(body.token);
+      const r = E.checkPersonal({
+        fullName: String(body.fullName ?? ""),
+        birthDate: String(body.birthDate ?? ""),
+        phone: String(body.phone ?? ""),
+        email: String(body.email ?? ""),
+      });
+      if ("error" in r) throw new HttpError(400, r.error);
+      const v = r.value;
+      const { error } = await db
+        .from("players")
+        .update({ full_name: v.fullName, birth_date: v.birthDate, phone: v.phone, email: v.email })
+        .eq("id", p.id);
+      if (error) throw error;
+      return { personal: v };
     }
     case "reload": {
       // Plus de recharge gratuite (solde de départ = 0, LeCerf 14/12/2026) : recharger = faire un dépôt.

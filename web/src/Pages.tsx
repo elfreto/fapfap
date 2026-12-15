@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { STAKES, TABLE_PASSWORD_MAX, UNIT, checkTablePassword, isFreeStake, playable, requiredBalance } from "@fapfap/engine";
+import { type PersonalInfo, STAKES, TABLE_PASSWORD_MAX, UNIT, checkTablePassword, isFreeStake, playable, requiredBalance } from "@fapfap/engine";
 import { ApiError, type BonusesData, type LobbyTable, type Me, type ProfileData, call } from "./api.ts";
 import { BonusSection, WinStatusLine } from "./Bonuses.tsx";
 import { Avatar, type AvatarChoice, AvatarPicker } from "./Avatar.tsx";
 import { ChangePassword, SetPassword } from "./Login.tsx";
+import { PersonalSection } from "./Personal.tsx";
 
 export type MainPage = "home" | "salon" | "profil" | "admin";
 
@@ -154,6 +155,14 @@ export function HomePage(props: { me: Me; onPage: (p: MainPage) => void; onRules
           <p>Dès la distribution, un carré de 7 ou des cartes qui totalisent 16 comptent aussi comme un Korat.</p>
           <p className="home-korat-note">C'est pour ça qu'une mise est gardée de côté dans la caisse Korat pendant chaque manche.</p>
         </section>
+        <nav className="home-legal" aria-label="Informations légales">
+          <a className="legal-link" href="/cgu" target="_blank" rel="noopener">
+            Conditions générales d'utilisation
+          </a>
+          <a className="legal-link" href="/confidentialite" target="_blank" rel="noopener">
+            Politique de confidentialité
+          </a>
+        </nav>
       </div>
       <NavBar page="home" onPage={props.onPage} isAdmin={me.is_admin} />
     </main>
@@ -581,15 +590,17 @@ export function ProfilePage(props: {
   const { token, me, onMe } = props;
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [bonuses, setBonuses] = useState<BonusesData | null>(null);
+  const [personal, setPersonal] = useState<PersonalInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [picker, setPicker] = useState(false);
   const [changePw, setChangePw] = useState(false);
   const [logout, setLogout] = useState(false);
 
   useEffect(() => {
-    call<{ me: Me; profile: ProfileData } & Partial<BonusesData>>("profile", { token })
+    call<{ me: Me; profile: ProfileData; personal?: PersonalInfo } & Partial<BonusesData>>("profile", { token })
       .then((r) => {
         setProfile(r.profile);
+        setPersonal(r.personal ?? null);
         if (r.bonuses) setBonuses({ bonuses: r.bonuses, realRounds: r.realRounds ?? 0, paidWins: r.paidWins ?? 0 });
         onMe(r.me);
       })
@@ -633,6 +644,8 @@ export function ProfilePage(props: {
           </dl>
           {bonuses && <WinStatusLine wins={bonuses.paidWins} />}
         </section>
+
+        <PersonalSection token={token} initial={personal} />
 
         <BonusSection
           token={token}
