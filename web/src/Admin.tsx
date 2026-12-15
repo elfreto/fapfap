@@ -755,7 +755,7 @@ function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved
   // Total disponible = dépôts - retraits - frais de transfert (plus de solde de départ : chaque joueur commence à 0).
   const disponible = depots - retraits - transfert;
   // Rakeback = bonus joueurs payés par la plateforme (imputé sur la commission, cahier des charges § 7.3) :
-  // converti en argent réel + bonus misé passé en argent réel chez d'autres joueurs ou en commission.
+  // bonus converti en argent réel (le bonus bloqué ne se mise plus depuis le 15/12/2026 ; « joué » ne reste que pour l'historique).
   const d = totals.deposit_bonus ?? null;
   const rakeback = d ? d.converted + d.played : 0;
   const commissionNette = totals.commissions - rakeback;
@@ -794,8 +794,7 @@ function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved
             ["Refusés", d.refused],
             ["Acceptés", d.credited],
             ["En cours", d.active],
-            ["Convertis", d.converted],
-            ["Joués (passés en réel)", d.played],
+            ["Convertis en argent réel", d.converted],
             ["Expirés", d.expired],
             ["Annulés par un retrait", d.cancelled],
           ]}
