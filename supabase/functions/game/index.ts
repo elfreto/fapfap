@@ -35,6 +35,8 @@ const TABLE_PASSWORD_TRIES = 20;
 const CLOSED_TABLE_TTL_MS = 24 * 3600 * 1000;
 /** Dernier passage enregistré au plus une fois par minute ; « en ligne » = vu dans les 3 dernières minutes. */
 const SEEN_EVERY_MS = 60_000;
+/** Une session sans aucune activité pendant 30 jours expire : il faut se reconnecter. */
+const SESSION_IDLE_MS = 30 * 24 * 3600_000;
 const ONLINE_MS = 3 * 60_000;
 /** Manches par page d'historique. */
 const HISTORY_PAGE = 30;
@@ -193,7 +195,7 @@ async function pseudoTaken(pseudo: string, exceptId?: string): Promise<boolean> 
 /** Nouvelle session : un nouveau jeton remplace le précédent (une session à la fois par compte). */
 async function openSession(playerId: string): Promise<{ token: string; me: Player }> {
   const token = randomToken();
-  const { data, error } = await db.from("players").update({ token_hash: await sha256(token) }).eq("id", playerId).select(PLAYER_COLS).single();
+  const { data, error } = await db.from("players").update({ token_hash: await sha256(token), last_seen: new Date().toISOString() }).eq("id", playerId).select(PLAYER_COLS).single();
   if (error) throw error;
   return { token, me: data as Player };
 }
@@ -269,6 +271,11 @@ async function auth(token: unknown): Promise<Player> {
   if (error) throw error;
   if (!data) throw new HttpError(401, "Session invalide, reconnectez-vous");
   const { last_seen, ...player } = data as Player & { last_seen: string | null };
+  if (!last_seen || Date.now() - Date.parse(last_seen) > SESSION_IDLE_MS) {
+    // Session restée inactive trop longtemps : le jeton est remplacé, il ne servira plus.
+    await db.from("players").update({ token_hash: await sha256(randomToken()) }).eq("id", player.id);
+    throw new HttpError(401, "Session expirée, reconnectez-vous");
+  }
   // Statut « en ligne » de la page admin.
   if (!last_seen || Date.now() - Date.parse(last_seen) > SEEN_EVERY_MS) {
     await db.from("players").update({ last_seen: new Date().toISOString() }).eq("id", player.id);
@@ -397,7 +404,8 @@ async function commit(
     p_round_no: next.round_no,
     p_first_player: next.first_player,
     p_state: next.state,
-    p_public: publicData(next, players),
+    // Lisible par tous (temps réel) : seulement un signal de changement, rien sur les joueurs.
+    p_public: { id: next.id },
     p_ledger: ledger,
     p_history: history,
   });
@@ -627,7 +635,7 @@ async function handle(body: Record<string, unknown>, caller: string) {
       const token = randomToken();
       const { data, error } = await db
         .from("players")
-        .insert({ pseudo, token_hash: await sha256(token), balance: E.STARTING_CREDITS, password_hash: await hashPassword(password) })
+        .insert({ pseudo, token_hash: await sha256(token), last_seen: new Date().toISOString(), balance: E.STARTING_CREDITS, password_hash: await hashPassword(password) })
         .select(PLAYER_COLS)
         .single();
       if (error) {
@@ -708,7 +716,7 @@ async function handle(body: Record<string, unknown>, caller: string) {
         const token = randomToken();
         const { data, error } = await db
           .from("players")
-          .insert({ pseudo, token_hash: await sha256(token), balance: E.STARTING_CREDITS, auth_user_id: u.user.id, auth_provider: provider })
+          .insert({ pseudo, token_hash: await sha256(token), last_seen: new Date().toISOString(), balance: E.STARTING_CREDITS, auth_user_id: u.user.id, auth_provider: provider })
           .select(PLAYER_COLS)
           .single();
         if (error?.code === "23505") continue;
