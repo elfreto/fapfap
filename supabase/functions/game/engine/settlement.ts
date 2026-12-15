@@ -27,7 +27,7 @@ export function isValidCapacity(capacity: number): boolean {
   return Number.isInteger(capacity) && capacity >= MIN_PLAYERS && capacity <= MAX_PLAYERS;
 }
 
-/** Solde minimum (argent réel + bonus) pour s'asseoir et pour jouer chaque manche : 2 × la mise. */
+/** Solde minimum (argent réel seulement, le bonus bloqué ne compte pas) pour s'asseoir et pour jouer chaque manche : 2 × la mise. */
 export function requiredBalance(stake: number): number {
   return 2 * stake;
 }

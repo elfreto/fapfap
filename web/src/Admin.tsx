@@ -816,7 +816,7 @@ function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved
         ]}
       />
       <p className="muted small adm-sums-note">
-        Montants en Ꞙ, dépôts et retraits validés seulement. Le bonus en cours n'est pas de l'argent réel : il ne compte qu'une fois converti ou joué.
+        Montants en Ꞙ, dépôts et retraits validés seulement. Le bonus bloqué n'est pas de l'argent réel : il ne compte qu'une fois débloqué.
         {reserved > 0 && ` ${fmt(reserved)} en retraits en attente.`}
       </p>
     </section>

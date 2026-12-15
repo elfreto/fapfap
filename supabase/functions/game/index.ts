@@ -52,7 +52,7 @@ interface Player {
   pseudo: string;
   /** Argent réel (retirable). */
   balance: number;
-  /** Bonus de premier dépôt (jouable seulement). */
+  /** Bonus bloqués (jamais misés, passent en argent réel après 30 manches en 7 jours). */
   bonus_balance?: number;
   /** Version des CGU acceptée (null : pas encore acceptées). */
   cgu_version?: string | null;
@@ -87,7 +87,7 @@ interface TableRow {
   created_by?: string | null;
 }
 
-/** Solde jouable : argent réel + bonus de premier dépôt. */
+/** Solde jouable : argent réel seulement (bonus bloqué, LeCerf 15/12/2026). */
 function playable(p: Player | undefined): number {
   return p ? E.playable(p.balance, p.bonus_balance ?? 0) : 0;
 }
@@ -369,17 +369,10 @@ async function commit(
   const next: TableRow = { ...t, ...change };
   // Les soldes publiés doivent refléter le règlement qui va être appliqué.
   const players = await loadPlayers([...new Set([...next.seats, ...(next.state.round?.players ?? [])])]);
-  // Même répartition que commit_table : un paiement puise d'abord dans l'argent réel, un gain suit l'origine de la mise.
+  // Même règle que commit_table : le bonus est bloqué, mises et gains ne touchent que l'argent réel.
   for (const l of ledger) {
     const pl = l.player_id ? players[l.player_id] : undefined;
-    if (!pl) continue;
-    if (l.reason !== "manche") {
-      pl.balance += l.amount;
-      continue;
-    }
-    const part = E.splitRound({ [pl.id]: l.amount }, next.stake, { [pl.id]: { real: pl.balance, bonus: pl.bonus_balance ?? 0 } })[pl.id]!;
-    pl.balance += part.real;
-    pl.bonus_balance = (pl.bonus_balance ?? 0) + part.bonus;
+    if (pl) pl.balance += l.amount;
   }
   // Manche terminée par ce changement (règlement dans le journal) : on l'ajoute à l'historique.
   const r = next.state.round;
@@ -850,7 +843,7 @@ async function handle(body: Record<string, unknown>, caller: string) {
         const bonus = (await loadBonuses(p.id)).bonuses.find((b) => b.status === "actif"); // au moins un bonus en cours
         if (bonus) {
           if (body.cancel_bonus !== true) {
-            throw new HttpError(409, `Ce retrait annulera tes bonus en cours (${E.amountLabel(p.bonus_balance ?? 0)}). Confirme pour continuer.`, "bonus_actif");
+            throw new HttpError(409, `Ce retrait annulera tes bonus bloqués (${E.amountLabel(p.bonus_balance ?? 0)}). Confirme pour continuer.`, "bonus_actif");
           }
           bonusCancelled = true;
         }

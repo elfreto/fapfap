@@ -1,27 +1,27 @@
 /**
- * Bonus joueurs (cahier des charges de LeCerf du 14/12/2026, puis bonus d'activité et de victoire le même jour).
+ * Bonus joueurs (cahier des charges de LeCerf du 14/12/2026, bonus bloqué depuis le 15/12/2026).
  *
  * - Bonus proposés, jamais crédités d'office : le joueur accepte ou refuse. Plusieurs bonus peuvent être
- *   actifs en même temps (LeCerf, 14/12/2026), chacun avec son propre solde, valable 15 jours à partir de l'acceptation. Mêmes règles de conversion, d'expiration et de retrait pour tous.
+ *   actifs en même temps, chacun avec son propre solde, valable 7 jours à partir de l'acceptation.
  * - Premier dépôt validé d'au moins 500 Ꞙ : bonus de 100 %, plafonné à 2 000 Ꞙ (B₀).
  * - Activité : 100, 200, 500, 1 000 Ꞙ à 100, 200, 500, 1 000 manches jouées avec de l'argent réel.
  * - Victoires (manches payantes gagnées) : statuts Bronze (50), Argent (250), Or (500), Diamant (1 000),
  *   Platinum (2 000), chacun avec un bonus égal au nombre de victoires.
- * - Deux soldes : argent réel (retirable) et bonus (jouable seulement). Une mise puise d'abord dans l'argent réel.
- * - Gain d'une manche : la mise est rendue à sa caisse d'origine, le gain net (après commission de 8 %)
- *   est réparti au prorata de l'origine de la mise ; la part bonus reste en bonus, sans plafond.
- * - Wagering : quand le cumul des mises depuis le premier dépôt atteint 30 × B₀ avant l'échéance,
- *   le solde bonus passe en argent réel, plafonné à 10 × B₀ (l'excédent est annulé).
- * - À l'échéance, ou si le joueur demande un retrait avant la conversion, le solde bonus passe à 0.
+ * - Bonus BLOQUÉ (LeCerf, 15/12/2026) : il ne sert jamais à miser, même si l'argent réel manque.
+ *   Les mises et les gains ne touchent que l'argent réel (plus de collusion possible pour transformer le bonus).
+ * - Déblocage : quand le joueur a joué 30 manches payantes (mise > 0) dans les 7 jours qui suivent l'acceptation,
+ *   tout le bonus passe en argent réel.
+ * - À l'échéance, ou si le joueur demande un retrait avant le déblocage, le bonus passe à 0.
  *
  * La base applique les mêmes règles (fonction commit_table et bonus_*), ce fichier sert à l'affichage et aux tests.
  */
 export const BONUS_MIN_DEPOSIT = 500;
 export const BONUS_PERCENT = 100;
 export const BONUS_CAP = 2_000;
-export const BONUS_DAYS = 15;
-export const BONUS_WAGER_MULTIPLIER = 30;
-export const BONUS_CONVERSION_CAP_MULTIPLIER = 10;
+/** Durée pour débloquer un bonus, à partir de son acceptation (LeCerf, 15/12/2026 : 7 jours au lieu de 15). */
+export const BONUS_DAYS = 7;
+/** Manches payantes à jouer avant l'échéance pour débloquer le bonus. */
+export const BONUS_ROUNDS = 30;
 /** Le joueur est prévenu 48 h puis 24 h avant l'échéance. */
 export const BONUS_WARNING_HOURS = [48, 24] as const;
 
@@ -30,8 +30,8 @@ export type BonusStatus = "propose" | "refuse" | "actif" | "converti" | "expire"
 export const BONUS_STATUS_LABELS: Record<BonusStatus, string> = {
   propose: "À accepter",
   refuse: "Refusé",
-  actif: "En cours",
-  converti: "Converti en argent réel",
+  actif: "Bloqué",
+  converti: "Débloqué (passé en argent réel)",
   expire: "Expiré",
   annule: "Annulé (retrait demandé)",
 };
@@ -103,63 +103,14 @@ export function firstDepositBonus(deposit: number): number {
   return Math.min(Math.floor((deposit * BONUS_PERCENT) / 100), BONUS_CAP);
 }
 
-/** Cumul de mises à atteindre pour convertir le bonus : 30 × B₀. */
-export function wagerTarget(initial: number): number {
-  return BONUS_WAGER_MULTIPLIER * initial;
-}
-
-/** Montant passé en argent réel à la conversion : tout le solde bonus, plafonné à 10 × B₀. */
-export function conversionAmount(bonusBalance: number, initial: number): number {
-  return Math.max(0, Math.min(bonusBalance, BONUS_CONVERSION_CAP_MULTIPLIER * initial));
-}
-
-/** Échéance : 15 jours (360 h) après le dépôt. */
+/** Échéance : 7 jours après l'acceptation. */
 export function bonusExpiry(from: Date): Date {
   return new Date(from.getTime() + BONUS_DAYS * 24 * 3600 * 1000);
 }
 
-/** Solde jouable : argent réel + bonus. */
-export function playable(real: number, bonus: number): number {
-  return real + bonus;
-}
-
-/** Part réelle et part bonus d'un paiement : l'argent réel d'abord. */
-export function splitPayment(amount: number, real: number): { real: number; bonus: number } {
-  const r = Math.min(amount, Math.max(real, 0));
-  return { real: r, bonus: amount - r };
-}
-
-/**
- * Répartition du gain net du vainqueur, au prorata de l'origine de sa mise.
- * Ꞙ entiers : la part réelle est arrondie à l'unité supérieure (en faveur du joueur), le reste va au bonus.
- */
-export function splitGain(netGain: number, stake: number, real: number): { real: number; bonus: number } {
-  if (stake <= 0 || netGain <= 0) return { real: netGain, bonus: 0 };
-  const stakeReal = Math.min(stake, Math.max(real, 0));
-  const r = Math.ceil((netGain * stakeReal) / stake);
-  return { real: r, bonus: netGain - r };
-}
-
-/**
- * Variation de chaque caisse sur une manche réglée. `net` = variation totale de chaque joueur (settle().net),
- * `wallets` = soldes réels et bonus avant le règlement.
- */
-export function splitRound(
-  net: Readonly<Record<string, number>>,
-  stake: number,
-  wallets: Readonly<Record<string, { real: number; bonus: number }>>,
-): Record<string, { real: number; bonus: number }> {
-  const out: Record<string, { real: number; bonus: number }> = {};
-  for (const [id, amount] of Object.entries(net)) {
-    const w = wallets[id] ?? { real: 0, bonus: 0 };
-    if (amount < 0) {
-      const s = splitPayment(-amount, w.real);
-      out[id] = { real: 0 - s.real, bonus: s.bonus === 0 ? 0 : -s.bonus };
-    } else {
-      out[id] = splitGain(amount, stake, w.real);
-    }
-  }
-  return out;
+/** Solde jouable : l'argent réel seulement, le bonus bloqué ne se mise jamais (LeCerf, 15/12/2026). */
+export function playable(real: number, _bonus = 0): number {
+  return real;
 }
 
 export interface BonusInfo {
@@ -168,9 +119,9 @@ export interface BonusInfo {
   status: BonusStatus;
   /** Bonus initial B₀. */
   initial: number;
-  /** Cumul des mises comptées. */
+  /** Manches payantes jouées depuis l'acceptation. */
   wagered: number;
-  /** Objectif : 30 × B₀. */
+  /** Objectif : 30 manches. */
   target: number;
   /** Échéance (null tant que le bonus n'est pas accepté). */
   expiresAt: string | null;
@@ -199,8 +150,8 @@ export function bonusWarning(info: Pick<BonusInfo, "status" | "expiresAt">, now 
   const h = hoursLeft(info.expiresAt, now);
   if (h <= 0 || h > BONUS_WARNING_HOURS[0]) return null;
   return h <= BONUS_WARNING_HOURS[1]
-    ? "Ton bonus expire dans moins de 24 h : atteins l'objectif de mises pour le garder."
-    : "Ton bonus expire dans moins de 48 h : atteins l'objectif de mises pour le garder.";
+    ? `Ton bonus expire dans moins de 24 h : joue tes ${BONUS_ROUNDS} manches pour le débloquer.`
+    : `Ton bonus expire dans moins de 48 h : joue tes ${BONUS_ROUNDS} manches pour le débloquer.`;
 }
 
 /** Unité de l'application (aucune devise affichée). */
@@ -212,4 +163,4 @@ export function amountLabel(n: number): string {
 }
 
 /** Version des CGU que le joueur doit accepter avant son dépôt. */
-export const CGU_VERSION = "2026-12-14";
+export const CGU_VERSION = "2026-12-15";

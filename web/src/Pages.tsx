@@ -11,7 +11,7 @@ export type MainPage = "home" | "salon" | "profil" | "admin";
 const fmt = (n: number) => n.toLocaleString("fr-FR");
 /** Montant avec l'unité Ꞙ. */
 const amt = (n: number) => `${fmt(n)}\u00a0${UNIT}`;
-/** Solde jouable : argent réel + bonus. */
+/** Solde jouable : argent réel seulement (le bonus est bloqué). */
 const total = (me: Me) => playable(me.balance, me.bonus_balance ?? 0);
 const dayFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 
@@ -124,7 +124,7 @@ export function HomePage(props: { me: Me; onPage: (p: MainPage) => void; onRules
           </span>
           <span className="home-balance">
             <b>{fmt(me.balance)}</b> <small>{UNIT}</small>
-            {(me.bonus_balance ?? 0) > 0 && <small className="home-bonus">+ {amt(me.bonus_balance ?? 0)} bonus</small>}
+            {(me.bonus_balance ?? 0) > 0 && <small className="home-bonus">+ {amt(me.bonus_balance ?? 0)} bonus bloqué</small>}
           </span>
         </button>
 
@@ -622,7 +622,7 @@ export function ProfilePage(props: {
             </div>
             {(me.bonus_balance ?? 0) > 0 && (
               <div>
-                <dt>Bonus</dt>
+                <dt>Bonus bloqué</dt>
                 <dd>{amt(me.bonus_balance ?? 0)}</dd>
               </div>
             )}

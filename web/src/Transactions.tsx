@@ -223,7 +223,7 @@ function Accueil({
           <span className="tx-unit">{UNIT}</span>
         </div>
         <div className="tx-reserved">
-          {(me.bonus_balance ?? 0) > 0 && <>Bonus : {hidden ? "••••" : amt(me.bonus_balance ?? 0)}</>}
+          {(me.bonus_balance ?? 0) > 0 && <>Bonus bloqué : {hidden ? "••••" : amt(me.bonus_balance ?? 0)}</>}
           {(me.bonus_balance ?? 0) > 0 && reserved > 0 && " · "}
           {reserved > 0 && `${amt(reserved)} réservés`}
           {(me.bonus_balance ?? 0) === 0 && reserved === 0 && "Solde retirable"}
@@ -580,7 +580,7 @@ function Retrait({ token, me, bonusActive, onDone }: { token: string; me: Me; bo
         <label className="cgu-check bonus-cancel">
           <input type="checkbox" checked={cancelBonus} onChange={(e) => setCancelBonus(e.target.checked)} />
           <span>
-            Tes bonus en cours ne sont pas encore convertis : ce retrait les <b>annule</b> et ton solde bonus de{" "}
+            Tes bonus ne sont pas encore débloqués : ce retrait les <b>annule</b> et ton bonus bloqué de{" "}
             <b>{amt(me.bonus_balance ?? 0)}</b> passe à 0. Je confirme.
           </span>
         </label>
