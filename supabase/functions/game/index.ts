@@ -128,7 +128,10 @@ function allowCall(who: string): boolean {
 
 /** Adresse du joueur, hachée : elle ne sert qu'à compter. */
 async function callerKey(req: Request): Promise<string> {
-  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0]!.trim() || "inconnue";
+  // Adresse posée par Cloudflare (non falsifiable par le client) ; le 1er élément de x-forwarded-for, lui,
+  // peut être choisi par le client et servait à contourner les limites d'inscription et de connexion.
+  const forwarded = (req.headers.get("x-forwarded-for") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  const ip = req.headers.get("cf-connecting-ip")?.trim() || req.headers.get("x-real-ip")?.trim() || forwarded[forwarded.length - 1] || "inconnue";
   return (await sha256(`fapfap:${ip}`)).slice(0, 24);
 }
 
@@ -692,7 +695,8 @@ async function handle(body: Record<string, unknown>, caller: string) {
       const { data: u, error: authError } = await db.auth.getUser(accessToken);
       if (authError || !u.user) throw new HttpError(401, "Connexion Google ou Facebook refusée, réessaie");
       const provider = u.user.app_metadata?.provider;
-      if (provider !== "google" && provider !== "facebook") throw new HttpError(400, "Mode de connexion non pris en charge");
+      // Facebook retiré le 06/12/2026 (PR #46) : seul Google est accepté.
+      if (provider !== "google") throw new HttpError(400, "Mode de connexion non pris en charge");
       const { data: existing, error: findError } = await db.from("players").select("id").eq("auth_user_id", u.user.id).maybeSingle();
       if (findError) throw findError;
       if (existing) return await openSession(existing.id);
@@ -715,6 +719,13 @@ async function handle(body: Record<string, unknown>, caller: string) {
         return { token, me: data };
       }
       throw new HttpError(500, "Impossible de choisir un pseudo, réessaie");
+    }
+    case "logout": {
+      // Déconnexion : le jeton est remplacé côté serveur, l'ancien ne sert plus à rien (même copié ailleurs).
+      const p = await auth(body.token);
+      const { error } = await db.from("players").update({ token_hash: await sha256(randomToken()) }).eq("id", p.id);
+      if (error) throw error;
+      return { ok: true };
     }
     case "me": {
       const p = await auth(body.token);
@@ -1017,6 +1028,12 @@ async function handle(body: Record<string, unknown>, caller: string) {
       if (reason !== null) {
         const problem = E.checkRefuseReason(reason);
         if (problem) throw new HttpError(400, problem);
+      }
+      // Un administrateur secondaire ne traite jamais ses propres demandes (sinon il pourrait valider un faux dépôt pour lui-même).
+      if (!admin.is_super_admin) {
+        const { data: tx, error: txError } = await db.from("transactions").select("player_id").eq("id", Number(body.id)).maybeSingle();
+        if (txError) throw txError;
+        if (tx?.player_id === admin.id) throw new HttpError(403, "Tu ne peux pas traiter ta propre demande : l'administrateur principal s'en charge");
       }
       const { data, error } = await db.rpc("admin_close_transaction", { p_id: Number(body.id), p_status: status, p_admin: admin.id, p_reason: reason });
       if (error) {
