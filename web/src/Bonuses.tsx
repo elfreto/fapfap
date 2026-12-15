@@ -3,7 +3,7 @@ import {
   ACTIVITY_BONUSES,
   BONUS_CAP,
   BONUS_DAYS,
-  BONUS_ROUNDS,
+  BONUS_WAGER,
   BONUS_MIN_DEPOSIT,
   BONUS_STATUS_LABELS,
   type BonusInfo,
@@ -11,7 +11,7 @@ import {
   WIN_STATUSES,
   bonusKindLabel,
   bonusKindReason,
-  bonusMinStake,
+  bonusTarget,
   bonusWarning,
   timeLeftLabel,
   winStatus,
@@ -104,7 +104,7 @@ export function BonusSection({
           </div>
           <p className="tx-hint">
             {amt(b.initial)} de bonus {bonusKindReason(b.kind)}. Il reste bloqué (il ne sert pas à miser) et passe en argent réel quand tu
-            joues {BONUS_ROUNDS} manches à {amt(bonusMinStake(b.initial))} de mise ou plus dans les {BONUS_DAYS} jours après l'acceptation. Un retrait avant
+            as misé {amt(bonusTarget(b.initial))} au total ({BONUS_WAGER} × le bonus) dans les {BONUS_DAYS} jours après l'acceptation. Un retrait avant
             l'annule.
           </p>
           {refusing === b.id ? (
@@ -148,8 +148,7 @@ export function BonusSection({
           ) : (
             "Aucun bonus bloqué. "
           )}
-          Le bonus reste bloqué : il ne sert pas à miser et se débloque après {BONUS_ROUNDS} manches payantes en {BONUS_DAYS} jours (mise d'au moins 10 % du
-          bonus).
+          Le bonus reste bloqué : il ne sert pas à miser et se débloque quand tu as misé {BONUS_WAGER} × le bonus en {BONUS_DAYS} jours.
         </p>
       )}
 
@@ -229,19 +228,19 @@ function ActiveBonus({ bonus }: { bonus: BonusInfo }) {
         <span>Solde bonus</span>
         <b>{amt(bonus.balance ?? 0)}</b>
       </div>
-      <div className="bonus-gauge" role="progressbar" aria-valuemin={0} aria-valuemax={bonus.target} aria-valuenow={bonus.wagered} aria-label="Manches jouées">
+      <div className="bonus-gauge" role="progressbar" aria-valuemin={0} aria-valuemax={bonus.target} aria-valuenow={bonus.wagered} aria-label="Mises">
         <span style={{ width: `${pct}%` }} />
       </div>
       <div className="tx-row small">
         <span>
-          Manches : {fmt(bonus.wagered)} / {fmt(bonus.target)}
+          Mises : {fmt(bonus.wagered)} / {amt(bonus.target)}
         </span>
         {bonus.expiresAt && <span>Reste {timeLeftLabel(bonus.expiresAt)}</span>}
       </div>
       {warning && <p className="bonus-warn">{warning}</p>}
       <p className="tx-hint">
-        Bonus bloqué de {amt(bonus.initial)} : il ne sert pas à miser. À {fmt(bonus.target)} manches jouées avant l'échéance avec une mise d'au moins{" "}
-        {amt(bonusMinStake(bonus.initial))}, il passe en argent réel. Un retrait avant annule les bonus bloqués.
+        Bonus bloqué de {amt(bonus.initial)} : il ne sert pas à miser. Quand tes mises atteignent {amt(bonus.target)} ({BONUS_WAGER} × le bonus) avant
+        l'échéance, les {amt(bonus.initial)} passent en argent réel. Un retrait avant annule les bonus bloqués.
       </p>
     </div>
   );

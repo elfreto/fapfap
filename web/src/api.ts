@@ -17,7 +17,7 @@ export interface Me {
   pseudo: string;
   /** Argent réel (retirable). */
   balance: number;
-  /** Bonus bloqués : ni misés ni retirables avant le déblocage (30 manches en 7 jours). */
+  /** Bonus bloqués : ni misés ni retirables avant le déblocage (mises de 30 × le bonus en 7 jours). */
   bonus_balance?: number;
   /** Version des CGU acceptée (null : pas encore acceptées). */
   cgu_version?: string | null;

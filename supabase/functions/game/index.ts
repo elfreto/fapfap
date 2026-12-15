@@ -55,7 +55,7 @@ interface Player {
   pseudo: string;
   /** Argent réel (retirable). */
   balance: number;
-  /** Bonus bloqués (jamais misés, passent en argent réel après 30 manches en 7 jours). */
+  /** Bonus bloqués (jamais misés, passent en argent réel quand les mises atteignent 30 × le bonus en 7 jours). */
   bonus_balance?: number;
   /** Version des CGU acceptée (null : pas encore acceptées). */
   cgu_version?: string | null;

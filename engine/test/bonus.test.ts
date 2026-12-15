@@ -5,8 +5,9 @@ import {
   bonusKindReason,
   bonusExpiry,
   bonusWarning,
-  BONUS_ROUNDS,
-  bonusMinStake,
+  BONUS_WAGER,
+  bonusConversion,
+  bonusTarget,
   canPlay,
   firstDepositBonus,
   playable,
@@ -27,12 +28,13 @@ describe("bonus de premier dépôt (cahier des charges du 14/12/2026)", () => {
     expect(canPlay(playable(200, 2000), 100)).toBe(true);
   });
 
-  it("débloqué après 30 manches, valable 7 jours", () => {
-    expect(BONUS_ROUNDS).toBe(30);
-    expect(bonusMinStake(500)).toBe(50);
-    expect(bonusMinStake(100)).toBe(50);
-    expect(bonusMinStake(1000)).toBe(100);
-    expect(bonusMinStake(2000)).toBe(200);
+  it("débloqué après 30 × le bonus de mises, valable 7 jours, converti à 1 × le bonus au plus", () => {
+    expect(BONUS_WAGER).toBe(30);
+    expect(bonusTarget(500)).toBe(15_000);
+    expect(bonusTarget(2000)).toBe(60_000);
+    expect(bonusConversion(2000)).toBe(2000);
+    expect(bonusConversion(2000, 25_000)).toBe(2000);
+    expect(bonusConversion(2000, 0)).toBe(0);
     const d = new Date("2026-12-15T10:00:00Z");
     expect(bonusExpiry(d).toISOString()).toBe("2026-12-22T10:00:00.000Z");
   });
@@ -40,7 +42,7 @@ describe("bonus de premier dépôt (cahier des charges du 14/12/2026)", () => {
   it("prévient 48 h puis 24 h avant l'échéance", () => {
     const now = new Date("2026-12-14T10:00:00Z");
     expect(bonusWarning({ status: "actif", expiresAt: "2026-12-17T10:00:00Z" }, now)).toBeNull();
-    expect(bonusWarning({ status: "actif", expiresAt: "2026-12-16T09:00:00Z" }, now)).toMatch(/48 h.*30 manches/);
+    expect(bonusWarning({ status: "actif", expiresAt: "2026-12-16T09:00:00Z" }, now)).toMatch(/48 h.*30 × ton bonus/);
     expect(bonusWarning({ status: "actif", expiresAt: "2026-12-15T09:00:00Z" }, now)).toMatch(/24 h/);
     expect(bonusWarning({ status: "converti", expiresAt: "2026-12-15T09:00:00Z" }, now)).toBeNull();
   });

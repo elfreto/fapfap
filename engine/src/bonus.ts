@@ -9,8 +9,9 @@
  *   Platinum (2 000), chacun avec un bonus égal au nombre de victoires.
  * - Bonus BLOQUÉ (LeCerf, 15/12/2026) : il ne sert jamais à miser, même si l'argent réel manque.
  *   Les mises et les gains ne touchent que l'argent réel (plus de collusion possible pour transformer le bonus).
- * - Déblocage : quand le joueur a joué 30 manches payantes dans les 7 jours qui suivent l'acceptation,
- *   tout le bonus passe en argent réel. Seules comptent les manches misées à au moins 10 % du bonus (minimum 50).
+ * - Déblocage (LeCerf, 15/12/2026) : quand le joueur a misé au total 30 × le bonus (somme des mises de ses manches
+ *   payantes, gagnées ou perdues) dans les 7 jours qui suivent l'acceptation, le montant exact du bonus passe en argent réel.
+ *   Le montant converti est plafonné à 1 × le bonus.
  * - À l'échéance, ou si le joueur demande un retrait avant le déblocage, le bonus passe à 0.
  *
  * La base applique les mêmes règles (fonction commit_table et bonus_*), ce fichier sert à l'affichage et aux tests.
@@ -20,15 +21,19 @@ export const BONUS_PERCENT = 100;
 export const BONUS_CAP = 2_000;
 /** Durée pour débloquer un bonus, à partir de son acceptation (LeCerf, 15/12/2026 : 7 jours au lieu de 15). */
 export const BONUS_DAYS = 7;
-/** Manches payantes à jouer avant l'échéance pour débloquer le bonus. */
-export const BONUS_ROUNDS = 30;
-/** Une manche ne compte que si sa mise vaut au moins 10 % du bonus, et au moins 50 (LeCerf, 15/12/2026, anti-collusion). */
-export const BONUS_MIN_STAKE_PERCENT = 10;
-export const BONUS_MIN_STAKE_FLOOR = 50;
+/** Total des mises à atteindre avant l'échéance pour débloquer le bonus : 30 × le bonus. */
+export const BONUS_WAGER = 30;
+/** Montant maximum converti en argent réel : 1 × le bonus (LeCerf, 15/12/2026, au lieu de 10 ×). */
+export const BONUS_MAX_CONVERSION = 1;
 
-/** Mise minimale pour qu'une manche compte dans le déblocage de ce bonus. */
-export function bonusMinStake(initial: number): number {
-  return Math.max(BONUS_MIN_STAKE_FLOOR, Math.ceil((initial * BONUS_MIN_STAKE_PERCENT) / 100));
+/** Total des mises à atteindre pour débloquer un bonus de ce montant. */
+export function bonusTarget(initial: number): number {
+  return BONUS_WAGER * initial;
+}
+
+/** Montant passé en argent réel au déblocage : le bonus, jamais plus d'1 × le bonus initial. */
+export function bonusConversion(initial: number, balance = initial): number {
+  return Math.max(0, Math.min(balance, BONUS_MAX_CONVERSION * initial));
 }
 /** Le joueur est prévenu 48 h puis 24 h avant l'échéance. */
 export const BONUS_WARNING_HOURS = [48, 24] as const;
@@ -127,9 +132,9 @@ export interface BonusInfo {
   status: BonusStatus;
   /** Bonus initial B₀. */
   initial: number;
-  /** Manches payantes jouées depuis l'acceptation. */
+  /** Total des mises des manches payantes jouées depuis l'acceptation. */
   wagered: number;
-  /** Objectif : 30 manches. */
+  /** Objectif : 30 × le bonus. */
   target: number;
   /** Échéance (null tant que le bonus n'est pas accepté). */
   expiresAt: string | null;
@@ -158,8 +163,8 @@ export function bonusWarning(info: Pick<BonusInfo, "status" | "expiresAt">, now 
   const h = hoursLeft(info.expiresAt, now);
   if (h <= 0 || h > BONUS_WARNING_HOURS[0]) return null;
   return h <= BONUS_WARNING_HOURS[1]
-    ? `Ton bonus expire dans moins de 24 h : joue tes ${BONUS_ROUNDS} manches pour le débloquer.`
-    : `Ton bonus expire dans moins de 48 h : joue tes ${BONUS_ROUNDS} manches pour le débloquer.`;
+    ? `Ton bonus expire dans moins de 24 h : mise ${BONUS_WAGER} × ton bonus pour le débloquer.`
+    : `Ton bonus expire dans moins de 48 h : mise ${BONUS_WAGER} × ton bonus pour le débloquer.`;
 }
 
 /** Unité de l'application (aucune devise affichée). */
@@ -171,4 +176,4 @@ export function amountLabel(n: number): string {
 }
 
 /** Version des CGU que le joueur doit accepter avant son dépôt. */
-export const CGU_VERSION = "2026-12-15";
+export const CGU_VERSION = "2026-12-16";
