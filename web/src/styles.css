@@ -490,6 +490,10 @@ button.card { cursor: pointer; }
 .adm-info dd { margin: 0; min-width: 0; }
 .adm-ref { font-family: ui-monospace, monospace; font-size: 1.05rem; color: var(--accent); overflow-wrap: anywhere; }
 .adm-help { margin: 0; }
+.adm-push { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); }
+.adm-push .error { flex-basis: 100%; margin: 0; }
+.adm-push-on { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--accent); background: #ff2d3a22; color: #fff; font-weight: 600; }
+.adm-push-off { padding: 6px 10px; border-radius: 10px; border: 1px solid #ffffff33; background: transparent; color: var(--muted); }
 .adm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .adm-btn { border: 0; border-radius: 14px; padding: 14px 8px; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
 .adm-btn.ok { background: linear-gradient(#4ade80, #16a34a); color: #052e16; }

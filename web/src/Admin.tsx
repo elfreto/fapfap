@@ -3,6 +3,7 @@ import { ADMIN_BONUS_AMOUNT, ADMIN_BONUS_MIN_WINS, PAYMENT_METHODS, REFUSE_REASO
 import { type AdminPlayer, type AdminTable, type AdminTotals, type AdminTransaction, type HistoryPageData, type Me, type PaymentAccount, call } from "./api.ts";
 import { Avatar } from "./Avatar.tsx";
 import { HistoryList, useHistory } from "./History.tsx";
+import { type PushState, disablePush, enablePush, pushState } from "./push.ts";
 
 const fmt = (n: number) => n.toLocaleString("fr-FR");
 const dateFmt = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -75,6 +76,8 @@ export function Admin({ token, me, onBack, nav }: { token: string; me: Me; onBac
           ↻
         </button>
       </header>
+
+      <AdminPush token={token} />
 
       <nav className="adm-tabs" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "attente"} className={tab === "attente" ? "on" : ""} onClick={() => setTab("attente")}>
@@ -820,5 +823,51 @@ function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved
         {reserved > 0 && ` ${fmt(reserved)} en retraits en attente.`}
       </p>
     </section>
+  );
+}
+
+/** Notifications de dépôt et de retrait sur le téléphone de l'admin (un abonnement par appareil). */
+function AdminPush({ token }: { token: string }) {
+  const [state, setState] = useState<PushState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    pushState().then(setState, () => setState("unsupported"));
+  }, []);
+
+  async function run(fn: (token: string) => Promise<PushState>) {
+    setBusy(true);
+    setError(null);
+    try {
+      setState(await fn(token));
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!state) return null;
+  return (
+    <div className={`adm-push ${state}`}>
+      {state === "on" && (
+        <>
+          <span>🔔 Notifications activées sur cet appareil</span>
+          <button type="button" className="adm-push-off" disabled={busy} onClick={() => void run(disablePush)}>
+            Désactiver
+          </button>
+        </>
+      )}
+      {state === "off" && (
+        <button type="button" className="adm-push-on" disabled={busy} onClick={() => void run(enablePush)}>
+          🔔 Être notifié des dépôts et retraits sur ce téléphone
+        </button>
+      )}
+      {state === "denied" && <span>Notifications bloquées : autorise-les pour ce site dans les réglages du navigateur.</span>}
+      {state === "ios-install" && <span>Sur iPhone, ajoute FapFap à l'écran d'accueil (Partager › Sur l'écran d'accueil), puis ouvre-la depuis l'icône pour activer les notifications.</span>}
+      {state === "unsupported" && <span>Ce navigateur ne gère pas les notifications.</span>}
+      {error && <p className="error">{error}</p>}
+    </div>
   );
 }

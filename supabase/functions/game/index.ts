@@ -3,6 +3,7 @@
 // et applique les mouvements de solde une seule fois par manche.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import * as E from "./engine/index.ts";
+import { cleanSubscription, notifyAdmins, pushPublicKey, transactionNotice } from "./notify.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
@@ -881,6 +882,16 @@ async function handle(body: Record<string, unknown>, caller: string) {
         if (m.includes("reference_deja_utilisee")) throw new HttpError(400, "Cette référence de transfert a déjà été utilisée");
         throw error;
       }
+      // Notification aux admins, envoyée après la réponse au joueur (une panne ne bloque jamais la demande).
+      const notice = (async () => {
+        // Dépôt : nom et numéro viennent des informations personnelles du Profil.
+        const { data: info } = await db.from("players").select("full_name, phone").eq("id", p.id).maybeSingle();
+        await notifyAdmins(db, transactionNotice(data.transaction, { pseudo: p.pseudo, full_name: info?.full_name, phone: info?.phone }));
+      })();
+      // deno-lint-ignore no-explicit-any
+      const runtime = (globalThis as any).EdgeRuntime;
+      if (runtime?.waitUntil) runtime.waitUntil(notice);
+      else await notice;
       return { me: { ...p, balance: data.balance, bonus_balance: bonusCancelled ? 0 : p.bonus_balance }, transaction: data.transaction };
     }
     case "cancel_transaction": {
@@ -956,6 +967,31 @@ async function handle(body: Record<string, unknown>, caller: string) {
       }
       // Les coordonnées de dépôt ne sont montrées qu'à l'administrateur principal.
       return { pending: pending.data, done: done.data, accounts: admin.is_super_admin ? accounts.data : [], totals };
+    }
+    case "push_key": {
+      // Notifications des admins sur leur téléphone : clé publique pour l'abonnement du navigateur.
+      await requireAdmin(body.token);
+      return { key: pushPublicKey() };
+    }
+    case "push_subscribe": {
+      const admin = await requireAdmin(body.token);
+      const sub = cleanSubscription(body.subscription);
+      if (!sub) throw new HttpError(400, "Abonnement aux notifications invalide");
+      const { error } = await db.from("push_subscriptions").upsert(
+        { endpoint: sub.endpoint, player_id: admin.id, p256dh: sub.keys.p256dh, auth: sub.keys.auth },
+        { onConflict: "endpoint" },
+      );
+      if (error) throw error;
+      // Notification d'essai sur cet appareil seulement.
+      const sent = await notifyAdmins(db, { title: "Notifications activées", body: "Tu seras prévenu à chaque dépôt et retrait.", tag: "push-test", url: "/admin" }, admin.id);
+      return { ok: true, sent };
+    }
+    case "push_unsubscribe": {
+      const admin = await requireAdmin(body.token);
+      if (typeof body.endpoint !== "string") throw new HttpError(400, "Appareil inconnu");
+      const { error } = await db.from("push_subscriptions").delete().eq("endpoint", body.endpoint).eq("player_id", admin.id);
+      if (error) throw error;
+      return { ok: true };
     }
     case "history": {
       // Historique des manches du joueur, les plus récentes d'abord (page suivante : before = plus petit id reçu).
