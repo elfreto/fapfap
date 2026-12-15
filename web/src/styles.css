@@ -872,3 +872,5 @@ button.card { cursor: pointer; }
 .personal-form label { margin-top: 4px; }
 .personal-form .btn { margin-top: 8px; }
 .personal-ok { margin: 0; color: #3ddc84; font-weight: 700; }
+/* Accueil : mention 18 ans et plus */
+.home-age { margin: 4px 0 8px; text-align: center; font-size: 13px; color: var(--muted); }

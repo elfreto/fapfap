@@ -1,0 +1,37 @@
+/* Site vitrine FapFap : styles communs (la mise en page est dans les pages). */
+@font-face { font-family: "Inter"; src: url("/assets/fonts/inter-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "FapUnite"; src: url("/assets/fonts/fapfap-unite-400.woff2") format("woff2"); font-weight: 100 599; unicode-range: U+A798; font-display: swap; }
+@font-face { font-family: "FapUnite"; src: url("/assets/fonts/fapfap-unite-700.woff2") format("woff2"); font-weight: 600 900; unicode-range: U+A798; font-display: swap; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 84px; }
+body { margin: 0; background: #0a0607; color: #f4f1e8; font-family: "FapUnite", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+img { max-width: 100%; height: auto; }
+a { color: #ff5a64; }
+a:hover { color: #ff8a92; }
+:focus-visible { outline: 3px solid #ff5a64; outline-offset: 3px; border-radius: 6px; }
+a[href^="https://jouer.fapfap.fr"]:hover { filter: brightness(1.08); }
+
+.skip { position: absolute; left: 12px; top: -60px; z-index: 10; background: #ff2d3a; color: #fff; padding: 10px 16px; border-radius: 10px; font-weight: 700; }
+.skip:focus { top: 12px; }
+
+summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+"; color: #ff2d3a; font-size: 24px; font-weight: 400; line-height: 1; transition: transform 0.2s; }
+details[open] summary::after { transform: rotate(45deg); }
+
+dialog { max-width: 460px; width: calc(100% - 32px); background: #1f1416; color: #f4f1e8; border: 1px solid #5a1a20; border-radius: 20px; padding: 28px; }
+dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
+dialog h2 { margin: 0 0 12px; font-size: 22px; }
+dialog p { margin: 0 0 12px; color: #d6c9ca; line-height: 1.55; }
+dialog button { margin-top: 8px; font: inherit; font-weight: 800; color: #fff; background: linear-gradient(180deg, #ff3b47, #c81822); border: 0; border-radius: 12px; padding: 12px 22px; cursor: pointer; }
+
+@media (max-width: 640px) {
+  header nav { order: 3; flex-basis: 100% !important; }
+  #contenu { padding-top: 40px !important; }
+  section { padding-top: 40px !important; padding-bottom: 40px !important; }
+  h2 { font-size: 32px !important; }
+  .promo { padding: 28px !important; }
+  .promo p:last-child { font-size: 22px !important; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

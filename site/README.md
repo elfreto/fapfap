@@ -1,0 +1,11 @@
+# Site vitrine FapFap
+
+Deux pages statiques (aucune compilation) : `index.html` (Accueil) et `bonus.html` (Bonus, servie sur `/bonus`).
+L'appli de jeu est sur https://jouer.fapfap.fr ; tous les boutons « Jouer » y mènent.
+
+- Styles communs, polices et images : `assets/`. Polices hébergées ici (Inter, licence OFL dans `assets/fonts/`), aucun appel à un service tiers.
+- Aucun cookie ; « Gérer les cookies » ouvre une fenêtre d'information (`assets/site.js`).
+- `vercel.json` : adresses propres (`/bonus`), redirection vers l'appli des anciens liens (`/?t=CODE`, `/salon`, `/profil`, `/cgu`…), en-têtes de sécurité.
+
+Mise en ligne : projet Vercel séparé, Root Directory = `site`, Framework = Other, sans commande de build. Domaines `fapfap.fr` et `www.fapfap.fr`.
+Règles de contenu : aucune mention d'argent, de moyen de paiement ni de montant de bonus ; pas de CGU (réservées aux inscrits dans l'appli).

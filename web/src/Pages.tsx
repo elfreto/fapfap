@@ -155,6 +155,7 @@ export function HomePage(props: { me: Me; onPage: (p: MainPage) => void; onRules
           <p>Dès la distribution, un carré de 7 ou des cartes qui totalisent 16 comptent aussi comme un Korat.</p>
           <p className="home-korat-note">C'est pour ça qu'une mise est gardée de côté dans la caisse Korat pendant chaque manche.</p>
         </section>
+        <p className="home-age">Réservé aux 18 ans et plus. Joue de façon responsable.</p>
       </div>
       <NavBar page="home" onPage={props.onPage} isAdmin={me.is_admin} />
     </main>
