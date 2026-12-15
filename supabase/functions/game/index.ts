@@ -641,12 +641,16 @@ async function handle(body: Record<string, unknown>, caller: string) {
       const password = typeof body.password === "string" ? body.password : "";
       if (!pseudo || !password) throw new HttpError(400, "Saisis ton pseudo et ton mot de passe");
       if (!(await allowLogin(caller, pseudo))) throw new HttpError(429, "Trop d'essais. Réessaie dans 15 minutes.");
-      const { data, error } = await db.from("players").select("id, password_hash").ilike("pseudo", pseudoPattern(pseudo)).not("password_hash", "is", null).limit(2);
+      const { data, error } = await db.from("players").select("id, password_hash, is_admin").ilike("pseudo", pseudoPattern(pseudo)).not("password_hash", "is", null).limit(2);
       if (error) throw error;
-      const rows = (data ?? []) as Array<{ id: string; password_hash: string }>;
+      const rows = (data ?? []) as Array<{ id: string; password_hash: string; is_admin: boolean }>;
       // Même message dans tous les cas, pour ne pas révéler quels pseudos existent.
       if (rows.length !== 1 || !(await verifyPassword(password, rows[0]!.password_hash))) {
         throw new HttpError(401, "Pseudo ou mot de passe incorrect");
+      }
+      // Administrateurs : connexion Google seulement (validation en 2 étapes de Google), même avec le bon mot de passe.
+      if (rows[0]!.is_admin) {
+        throw new HttpError(403, "Compte administrateur : connecte-toi avec Google");
       }
       return await openSession(rows[0]!.id);
     }
@@ -1060,10 +1064,14 @@ async function handle(body: Record<string, unknown>, caller: string) {
       const targetId = String(body.player ?? "");
       const makeAdmin = body.admin === true;
       if (targetId === boss.id) throw new HttpError(400, "Tu es l'administrateur principal");
-      const { data: target, error: readError } = await db.from("players").select("id, pseudo, is_super_admin").eq("id", targetId).maybeSingle();
+      const { data: target, error: readError } = await db.from("players").select("id, pseudo, is_super_admin, auth_user_id").eq("id", targetId).maybeSingle();
       if (readError && readError.code !== "22P02") throw readError;
       if (!target) throw new HttpError(400, "Joueur introuvable");
       if (target.is_super_admin) throw new HttpError(400, "L'administrateur principal ne peut pas être modifié");
+      // Les administrateurs se connectent seulement avec Google : le compte doit déjà être relié à Google.
+      if (makeAdmin && !target.auth_user_id) {
+        throw new HttpError(400, `${target.pseudo} doit d'abord se connecter avec Google : les administrateurs n'ont pas de connexion par mot de passe`);
+      }
       const { error } = await db.from("players").update({ is_admin: makeAdmin }).eq("id", targetId).eq("is_super_admin", false);
       if (error) throw error;
       return { ok: true, pseudo: target.pseudo, is_admin: makeAdmin };
