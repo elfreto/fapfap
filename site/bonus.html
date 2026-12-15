@@ -23,128 +23,115 @@
 </head>
 <body>
 <a class="skip" href="#contenu">Aller au contenu</a>
-<div style="color: #f4f1e8; background: #0a0607; min-height: 100vh">
 
-<header style="position: sticky; top: 0; z-index: 5; background: rgba(10,6,7,0.92); border-bottom: 1px solid #3a1418">
-<div style="max-width: 1200px; margin: 0 auto; padding: 14px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px">
-<a href="/" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #f4f1e8">
-<img src="/assets/img/logo.webp" alt="" width="40" height="40" style="width: 40px; height: 40px; border-radius: 50%">
-<span style="font-weight: 900; font-size: 20px; letter-spacing: 2px">FAP FAP</span>
-</a>
-<nav aria-label="Menu principal" style="display: flex; flex-wrap: wrap; gap: 6px 22px; flex: 1 1 auto; font-size: 15px; font-weight: 600">
-<a href="/" style="color: #b8a8a9; text-decoration: none; padding: 6px 0">Accueil</a>
-<a href="/bonus" style="color: #f4f1e8; text-decoration: none; border-bottom: 2px solid #ff2d3a; padding: 6px 0">Bonus</a>
-<a href="/faq" style="color: #b8a8a9; text-decoration: none; padding: 6px 0">FAQ</a>
+<header class="site-header">
+<div class="container">
+<a class="brand" href="/"><img src="/assets/img/logo.webp" alt="" width="44" height="44">FAP FAP</a>
+<nav class="nav" aria-label="Menu principal">
+<a href="/">Accueil</a>
+<a href="/bonus" aria-current="page">Bonus</a>
+<a href="/faq">FAQ</a>
 </nav>
-<a href="https://jouer.fapfap.fr" style="background: linear-gradient(180deg,#ff3b47,#c81822); color: #fff; text-decoration: none; font-weight: 800; padding: 12px 22px; border-radius: 12px; box-shadow: 0 0 0 1px #ff6b74 inset, 0 8px 24px rgba(255,45,58,0.35)">Jouer maintenant</a>
+<a class="btn btn--primary btn--sm" href="https://jouer.fapfap.fr">Jouer maintenant</a>
 </div>
 </header>
 
-<section id="contenu" style="background: radial-gradient(80% 100% at 50% 0%, #3a0a0f 0%, #0a0607 70%)">
-<div style="max-width: 1000px; margin: 0 auto; padding: 64px 24px 56px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 20px">
-<p style="margin: 0; color: #b8a8a9; font-size: 14px"><a href="/" style="color: #b8a8a9">Accueil</a> / Bonus</p>
-<h1 style="margin: 0; font-size: clamp(40px, 6vw, 68px); line-height: 1.04; font-weight: 900; letter-spacing: -1.5px">Plus tu joues,<br><span style="color: #ff2d3a">plus tu es récompensé.</span></h1>
-<p style="margin: 0; font-size: 19px; line-height: 1.55; color: #d6c9ca; max-width: 680px">Bonus de bienvenue, bonus d'activité, statuts de victoire et bonus de fidélité. Chaque bonus t'est proposé dans l'appli : tu l'acceptes ou tu le refuses.</p>
-<a href="https://jouer.fapfap.fr" style="background: linear-gradient(180deg,#ff3b47,#c81822); color: #fff; text-decoration: none; font-weight: 800; font-size: 17px; padding: 16px 28px; border-radius: 14px; box-shadow: 0 0 0 1px #ff6b74 inset, 0 10px 30px rgba(255,45,58,0.4)">Voir mes bonus dans l'appli</a>
+<main id="contenu">
+<section class="page-hero">
+<div class="container">
+<p class="crumbs"><a href="/">Accueil</a> / Bonus</p>
+<h1 class="display">Plus tu joues,<br><span class="accent">plus tu es récompensé.</span></h1>
+<p class="lead">Bonus de bienvenue, bonus d'activité, statuts de victoire et bonus de fidélité. Chaque bonus t'est proposé dans l'appli : tu l'acceptes ou tu le refuses.</p>
+<a class="btn btn--primary btn--lg" href="https://jouer.fapfap.fr">Voir mes bonus dans l'appli</a>
 </div>
 </section>
 
-<section style="max-width: 1200px; margin: 0 auto; padding: 40px 24px">
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 20px">
-<div style="background: radial-gradient(120% 120% at 0% 0%, #4a0d12, #160a0b 70%); border: 1px solid #7a1f27; border-radius: 22px; padding: 28px; display: flex; flex-direction: column; gap: 12px">
-<span style="color: #ff8a92; font-weight: 800; font-size: 14px; letter-spacing: 2px">01 · BIENVENUE</span>
-<p style="margin: 0; color: #f4f1e8; line-height: 1.55; font-size: 17px">Tous les nouveaux joueurs peuvent activer l'offre unique de bienvenue. Les détails sont indiqués dans l'application.</p>
+<section class="section section--tight">
+<div class="container grid grid--4">
+<article class="card card--hot">
+<div class="card__top"><span class="card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M3 12h18M12 8v13M12 8c-2-4-6-4-6-1.5S9 8 12 8zm0 0c2-4 6-4 6-1.5S15 8 12 8z"/></svg></span><span class="card__num">01 · BIENVENUE</span></div>
+<p>Tous les nouveaux joueurs peuvent activer l'offre unique de bienvenue. Les détails sont indiqués dans l'application.</p>
+</article>
+<article class="card">
+<div class="card__top"><span class="card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5z"/><path d="m2 13 10 5 10-5M2 17.5 12 22l10-4.5"/></svg></span><span class="card__num">02 · ACTIVITÉ</span></div>
+<h3>Les paliers de manches suivants donnent droit à des bonus</h3>
+<ul class="pills"><li>100 manches</li><li>200 manches</li><li>500 manches</li><li>1 000 manches</li></ul>
+</article>
+<article class="card">
+<div class="card__top"><span class="card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M12 13v4M8 21h8M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg></span><span class="card__num">03 · VICTOIRES</span></div>
+<h3>Statuts de joueur</h3>
+<p>Bronze, Argent, Or, Diamant, Platinum : à chaque statut atteint, reçois un bonus égal à ton nombre de victoires.</p>
+</article>
+<article class="card">
+<div class="card__top"><span class="card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="m10 15 1.5 1.5L15 13"/></svg></span><span class="card__num">04 · FIDÉLITÉ</span></div>
+<h3>Chaque mois</h3>
+<p>Dès 1 000 victoires, l'équipe peut te proposer un bonus, au plus une fois par mois.</p>
+</article>
 </div>
-<div style="background: linear-gradient(180deg,#1f1416,#120a0b); border: 1px solid #3a1418; border-radius: 22px; padding: 28px; display: flex; flex-direction: column; gap: 12px">
-<span style="color: #ff5a64; font-weight: 800; font-size: 14px; letter-spacing: 2px">02 · ACTIVITÉ</span>
-<h2 style="margin: 0; font-size: 17px; font-weight: 700; line-height: 1.4">Les paliers de manches suivants donnent droit à des bonus</h2>
-<ul style="margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; font-size: 16px; font-weight: 800">
-<li style="background: #2a1518; border-radius: 10px; padding: 10px 12px">100 manches</li>
-<li style="background: #2a1518; border-radius: 10px; padding: 10px 12px">200 manches</li>
-<li style="background: #2a1518; border-radius: 10px; padding: 10px 12px">500 manches</li>
-<li style="background: #2a1518; border-radius: 10px; padding: 10px 12px">1 000 manches</li>
+</section>
+
+<section class="section section--tight">
+<div class="container">
+<div class="head">
+<p class="kicker">Les statuts</p>
+<h2 class="title">Grimpe les marches.</h2>
+</div>
+<div class="tiers">
+<div class="tier tier--bronze"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="15" r="6"/><path d="M8.5 10 6 2h4l2 5 2-5h4l-2.5 8"/><path d="m12 12 1 2 2 .3-1.5 1.4.4 2.1-1.9-1-1.9 1 .4-2.1L9 14.3l2-.3z"/></svg><b>Bronze</b><span>50 victoires</span></div>
+<div class="tier tier--argent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="15" r="6"/><path d="M8.5 10 6 2h4l2 5 2-5h4l-2.5 8"/><path d="m12 12 1 2 2 .3-1.5 1.4.4 2.1-1.9-1-1.9 1 .4-2.1L9 14.3l2-.3z"/></svg><b>Argent</b><span>250 victoires</span></div>
+<div class="tier tier--or"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="15" r="6"/><path d="M8.5 10 6 2h4l2 5 2-5h4l-2.5 8"/><path d="m12 12 1 2 2 .3-1.5 1.4.4 2.1-1.9-1-1.9 1 .4-2.1L9 14.3l2-.3z"/></svg><b>Or</b><span>500 victoires</span></div>
+<div class="tier tier--diamant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="15" r="6"/><path d="M8.5 10 6 2h4l2 5 2-5h4l-2.5 8"/><path d="m12 12 1 2 2 .3-1.5 1.4.4 2.1-1.9-1-1.9 1 .4-2.1L9 14.3l2-.3z"/></svg><b>Diamant</b><span>1 000 victoires</span></div>
+<div class="tier tier--platinum"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="15" r="6"/><path d="M8.5 10 6 2h4l2 5 2-5h4l-2.5 8"/><path d="m12 12 1 2 2 .3-1.5 1.4.4 2.1-1.9-1-1.9 1 .4-2.1L9 14.3l2-.3z"/></svg><b>Platinum</b><span>2 000 victoires</span></div>
+</div>
+</div>
+</section>
+
+<section class="section section--tight">
+<div class="container">
+<div class="head">
+<h2 class="kicker">Comment ça marche</h2>
+</div>
+<div class="grid grid--4">
+<article class="card"><span class="step">1</span><h3>Accepte le bonus</h3><p>Il s'affiche dans l'appli. Accepte-le ou refuse-le. Plusieurs bonus peuvent être en cours en même temps.</p></article>
+<article class="card"><span class="step">2</span><h3>Joue avec</h3><p>Le bonus se joue mais ne se retire pas. Chaque mise puise d'abord dans ton argent réel.</p></article>
+<article class="card"><span class="step">3</span><h3>Mise 30 fois le bonus</h3><p>En 15 jours après l'acceptation. Sinon le bonus expire.</p></article>
+<article class="card"><span class="step">4</span><h3>Il devient réel</h3><p>Ton solde bonus passe en réel, au plus 10 fois le bonus, et peut être retiré.</p></article>
+</div>
+<p class="center muted" style="margin-top: 32px">Une question sur les bonus ? <a href="/faq">Consulte la FAQ</a>.</p>
+</div>
+</section>
+
+<section class="section">
+<div class="container cta">
+<h2 class="title">Ton bonus t'attend à table.</h2>
+<a class="btn btn--primary btn--lg" href="https://jouer.fapfap.fr">Jouer maintenant</a>
+</div>
+</section>
+</main>
+
+<footer class="site-footer">
+<div class="container">
+<div>
+<a class="brand" href="/"><img src="/assets/img/logo.webp" alt="" width="36" height="36" loading="lazy">FAP FAP</a>
+<p style="margin-top: 10px">Le jeu de cartes emblématique camerounais, en ligne.</p>
+</div>
+<ul class="footer-links" aria-label="Liens du pied de page">
+<li><a href="/">Accueil</a></li>
+<li><a href="/bonus">Bonus</a></li>
+<li><a href="/faq">FAQ</a></li>
+<li><a href="https://jouer.fapfap.fr/confidentialite">Confidentialité</a></li>
+<li><a href="mailto:support@fapfap.fr">support@fapfap.fr</a></li>
+<li><a href="#cookies" data-cookies>Gérer les cookies</a></li>
 </ul>
-</div>
-<div style="background: linear-gradient(180deg,#1f1416,#120a0b); border: 1px solid #3a1418; border-radius: 22px; padding: 28px; display: flex; flex-direction: column; gap: 12px">
-<span style="color: #ff5a64; font-weight: 800; font-size: 14px; letter-spacing: 2px">03 · VICTOIRES</span>
-<h2 style="margin: 0; font-size: 17px; font-weight: 700">Statuts de joueur</h2>
-<p style="margin: 0; color: #c9bbbc; line-height: 1.55">Bronze, Argent, Or, Diamant, Platinum : à chaque statut atteint, reçois un bonus égal à ton nombre de victoires.</p>
-</div>
-<div style="background: linear-gradient(180deg,#1f1416,#120a0b); border: 1px solid #3a1418; border-radius: 22px; padding: 28px; display: flex; flex-direction: column; gap: 12px">
-<span style="color: #ff5a64; font-weight: 800; font-size: 14px; letter-spacing: 2px">04 · FIDÉLITÉ</span>
-<h2 style="margin: 0; font-size: 24px; font-weight: 900">Chaque mois</h2>
-<p style="margin: 0; color: #c9bbbc; line-height: 1.55">Dès 1 000 victoires, l'équipe peut te proposer un bonus, au plus une fois par mois.</p>
-</div>
-</div>
-</section>
-
-<section style="max-width: 1200px; margin: 0 auto; padding: 56px 24px">
-<p style="margin: 0 0 10px; color: #ff5a64; font-weight: 700; letter-spacing: 3px; font-size: 13px">LES STATUTS</p>
-<h2 style="margin: 0 0 32px; font-size: 40px; font-weight: 900; letter-spacing: -1px">Grimpe les marches.</h2>
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; align-items: end">
-<div style="border-radius: 18px; padding: 22px; background: linear-gradient(180deg,#5a3418,#2a170b); border: 1px solid #a8642c; min-height: 120px; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px">
-<span style="font-weight: 900; font-size: 22px; color: #f0b37a">Bronze</span><span style="color: #e8d6c6; font-size: 14px">50 victoires</span></div>
-<div style="border-radius: 18px; padding: 22px; background: linear-gradient(180deg,#4a4d55,#1e2024); border: 1px solid #a9adb6; min-height: 150px; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px">
-<span style="font-weight: 900; font-size: 22px; color: #e3e6ec">Argent</span><span style="color: #d8dbe0; font-size: 14px">250 victoires</span></div>
-<div style="border-radius: 18px; padding: 22px; background: linear-gradient(180deg,#6b5213,#2b2108); border: 1px solid #d9b35c; min-height: 180px; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px">
-<span style="font-weight: 900; font-size: 22px; color: #ffd978">Or</span><span style="color: #efe1bb; font-size: 14px">500 victoires</span></div>
-<div style="border-radius: 18px; padding: 22px; background: linear-gradient(180deg,#134a63,#08202b); border: 1px solid #6fd0f5; min-height: 210px; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px">
-<span style="font-weight: 900; font-size: 22px; color: #a5e6ff">Diamant</span><span style="color: #cbe9f5; font-size: 14px">1 000 victoires</span></div>
-<div style="border-radius: 18px; padding: 22px; background: linear-gradient(180deg,#4b4f63,#15161d); border: 1px solid #e6e8f5; min-height: 240px; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; box-shadow: 0 0 40px rgba(230,232,245,0.15)">
-<span style="font-weight: 900; font-size: 22px; color: #ffffff">Platinum</span><span style="color: #dfe1ec; font-size: 14px">2 000 victoires</span></div>
-</div>
-</section>
-
-<section style="max-width: 1200px; margin: 0 auto; padding: 56px 24px">
-<h2 style="margin: 0 0 28px; color: #ff5a64; font-weight: 700; letter-spacing: 3px; font-size: 13px">COMMENT ÇA MARCHE</h2>
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px">
-<div style="background: #140b0c; border: 1px solid #3a1418; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 8px">
-<span style="width: 36px; height: 36px; border-radius: 50%; background: #ff2d3a; color: #fff; font-weight: 900; display: flex; align-items: center; justify-content: center">1</span>
-<h3 style="margin: 0; font-size: 19px; font-weight: 800">Accepte le bonus</h3>
-<p style="margin: 0; color: #c9bbbc; line-height: 1.55; font-size: 15px">Il s'affiche dans l'appli. Accepte-le ou refuse-le. Plusieurs bonus peuvent être en cours en même temps.</p></div>
-<div style="background: #140b0c; border: 1px solid #3a1418; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 8px">
-<span style="width: 36px; height: 36px; border-radius: 50%; background: #ff2d3a; color: #fff; font-weight: 900; display: flex; align-items: center; justify-content: center">2</span>
-<h3 style="margin: 0; font-size: 19px; font-weight: 800">Joue avec</h3>
-<p style="margin: 0; color: #c9bbbc; line-height: 1.55; font-size: 15px">Le bonus se joue mais ne se retire pas. Chaque mise puise d'abord dans ton argent réel.</p></div>
-<div style="background: #140b0c; border: 1px solid #3a1418; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 8px">
-<span style="width: 36px; height: 36px; border-radius: 50%; background: #ff2d3a; color: #fff; font-weight: 900; display: flex; align-items: center; justify-content: center">3</span>
-<h3 style="margin: 0; font-size: 19px; font-weight: 800">Mise 30 fois le bonus</h3>
-<p style="margin: 0; color: #c9bbbc; line-height: 1.55; font-size: 15px">En 15 jours après l'acceptation. Sinon le bonus expire.</p></div>
-<div style="background: #140b0c; border: 1px solid #3a1418; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 8px">
-<span style="width: 36px; height: 36px; border-radius: 50%; background: #ff2d3a; color: #fff; font-weight: 900; display: flex; align-items: center; justify-content: center">4</span>
-<h3 style="margin: 0; font-size: 19px; font-weight: 800">Il devient réel</h3>
-<p style="margin: 0; color: #c9bbbc; line-height: 1.55; font-size: 15px">Ton solde bonus passe en réel, au plus 10 fois le bonus, et peut être retiré.</p></div>
-</div>
-</section>
-
-<section style="max-width: 1200px; margin: 0 auto; padding: 48px 24px 88px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 20px">
-<h2 style="margin: 0; font-size: 44px; font-weight: 900; letter-spacing: -1px">Ton bonus t'attend à table.</h2>
-<a href="https://jouer.fapfap.fr" style="background: linear-gradient(180deg,#ff3b47,#c81822); color: #fff; text-decoration: none; font-weight: 800; font-size: 18px; padding: 18px 34px; border-radius: 14px; box-shadow: 0 0 0 1px #ff6b74 inset, 0 10px 30px rgba(255,45,58,0.4)">Jouer maintenant</a>
-</section>
-
-<footer style="border-top: 1px solid #2a1215; background: #070405">
-<div style="max-width: 1200px; margin: 0 auto; padding: 36px 24px; display: flex; flex-wrap: wrap; gap: 20px 40px; align-items: flex-start; justify-content: space-between; color: #b8a8a9; font-size: 14px">
-<div style="display: flex; flex-direction: column; gap: 8px; max-width: 360px">
-<span style="font-weight: 900; color: #f4f1e8; letter-spacing: 2px">FAP FAP</span>
-<span>Le jeu de cartes du Cameroun, en ligne.</span>
-</div>
-<nav aria-label="Liens du pied de page" style="display: flex; flex-wrap: wrap; gap: 10px 24px">
-<a href="/" style="color: #b8a8a9">Accueil</a>
-<a href="/bonus" style="color: #b8a8a9">Bonus</a>
-<a href="/faq" style="color: #b8a8a9">FAQ</a>
-<a href="https://jouer.fapfap.fr/confidentialite" style="color: #b8a8a9">Confidentialité</a>
-<a href="mailto:support@fapfap.fr" style="color: #b8a8a9">support@fapfap.fr</a>
-<a href="#cookies" data-cookies style="color: #b8a8a9">Gérer les cookies</a>
-</nav>
-<span>© 2026 FapFap. Tous droits réservés.</span>
+<p class="footer-legal">© 2026 FapFap. Tous droits réservés.</p>
 </div>
 </footer>
-</div>
+
 <dialog id="cookies" aria-labelledby="cookies-titre">
 <h2 id="cookies-titre">Gérer les cookies</h2>
 <p>Ce site n'utilise aucun cookie publicitaire ni de mesure d'audience. Il ne dépose aucun cookie sur ton appareil : il n'y a donc rien à accepter ni à refuser.</p>
 <p>L'application de jeu, sur jouer.fapfap.fr, garde seulement ta session de connexion sur ton appareil, pour que tu restes connecté.</p>
-<form method="dialog"><button type="submit">J'ai compris</button></form>
+<form method="dialog"><button class="btn btn--primary" type="submit">J'ai compris</button></form>
 </dialog>
 </body>
 </html>

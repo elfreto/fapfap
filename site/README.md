@@ -3,7 +3,8 @@
 Trois pages statiques (aucune compilation) : `index.html` (Accueil), `bonus.html` (`/bonus`) et `faq.html` (`/faq`, toutes les questions).
 L'appli de jeu est sur https://jouer.fapfap.fr ; tous les boutons « Jouer » y mènent.
 
-- Styles communs, polices et images : `assets/`. Polices hébergées ici (Inter, licence OFL dans `assets/fonts/`), aucun appel à un service tiers.
+- Les pages sont générées par `python3 scripts/build-site.py` (en-tête, pied de page et textes au même endroit) : modifier le script puis relancer, et committer les `.html` produits.
+- Styles communs (composants : boutons, cartes, titres de section, écrans de téléphone, FAQ…) dans `assets/site.css`, polices et images dans `assets/`. Polices hébergées ici (Inter, licence OFL dans `assets/fonts/`), aucun appel à un service tiers.
 - Aucun cookie ; « Gérer les cookies » ouvre une fenêtre d'information (`assets/site.js`).
 - `vercel.json` : adresses propres (`/bonus`), redirection vers l'appli des anciens liens (`/?t=CODE`, `/salon`, `/profil`, `/cgu`…), en-têtes de sécurité.
 

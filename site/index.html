@@ -23,141 +23,152 @@
 </head>
 <body>
 <a class="skip" href="#contenu">Aller au contenu</a>
-<div style="color: #f4f1e8; background: #0a0607; min-height: 100vh">
 
-<header style="position: sticky; top: 0; z-index: 5; background: rgba(10,6,7,0.92); border-bottom: 1px solid #3a1418">
-<div style="max-width: 1200px; margin: 0 auto; padding: 14px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px">
-<a href="/" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #f4f1e8">
-<img src="/assets/img/logo.webp" alt="" width="40" height="40" style="width: 40px; height: 40px; border-radius: 50%">
-<span style="font-weight: 900; font-size: 20px; letter-spacing: 2px">FAP FAP</span>
-</a>
-<nav aria-label="Menu principal" style="display: flex; flex-wrap: wrap; gap: 6px 22px; flex: 1 1 auto; font-size: 15px; font-weight: 600">
-<a href="/" style="color: #f4f1e8; text-decoration: none; border-bottom: 2px solid #ff2d3a; padding: 6px 0">Accueil</a>
-<a href="/bonus" style="color: #b8a8a9; text-decoration: none; padding: 6px 0">Bonus</a>
-<a href="/faq" style="color: #b8a8a9; text-decoration: none; padding: 6px 0">FAQ</a>
+<header class="site-header">
+<div class="container">
+<a class="brand" href="/"><img src="/assets/img/logo.webp" alt="" width="44" height="44">FAP FAP</a>
+<nav class="nav" aria-label="Menu principal">
+<a href="/" aria-current="page">Accueil</a>
+<a href="/bonus">Bonus</a>
+<a href="/faq">FAQ</a>
 </nav>
-<a href="https://jouer.fapfap.fr" style="background: linear-gradient(180deg,#ff3b47,#c81822); color: #fff; text-decoration: none; font-weight: 800; padding: 12px 22px; border-radius: 12px; box-shadow: 0 0 0 1px #ff6b74 inset, 0 8px 24px rgba(255,45,58,0.35); min-height: 20px">Jouer maintenant</a>
+<a class="btn btn--primary btn--sm" href="https://jouer.fapfap.fr">Jouer maintenant</a>
 </div>
 </header>
 
-<section id="contenu" style="max-width: 1200px; margin: 0 auto; padding: 72px 24px 56px; display: flex; flex-wrap: wrap; align-items: center; gap: 48px">
-<div style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 22px">
-<p style="margin: 0; color: #e6dcdc; font-weight: 700; letter-spacing: 3px; font-size: 13px; text-transform: uppercase"><span style="color: #111; -webkit-text-stroke: 1px #cfc3c4">♠</span> <span style="color: #ff2d3a">♥</span> Le jeu de cartes emblématique camerounais <span style="color: #111; -webkit-text-stroke: 1px #cfc3c4">♣</span> <span style="color: #ff2d3a">♦</span></p>
-<h1 style="margin: 0; font-size: clamp(24px, 3.2vw, 42px); line-height: 1.1; font-weight: 900; letter-spacing: -1px">Ta table de FapFap <span style="color: #ff2d3a">t'attend.</span></h1>
-<p style="margin: 0; font-size: 19px; line-height: 1.55; color: #d6c9ca; max-width: 560px">La distance n'est plus un obstacle. Joue au FapFap avec tes amis ou des joueurs de tout le pays, sur ton téléphone ou sur ton ordinateur. Gagne la manche au cinquième pli, et mieux encore avec un Korat.</p>
-<div style="display: flex; flex-wrap: wrap; gap: 12px">
-<a href="https://jouer.fapfap.fr" style="background: linear-gradient(180deg,#ff3b47,#c81822); color: #fff; text-decoration: none; font-weight: 800; font-size: 17px; padding: 16px 28px; border-radius: 14px; box-shadow: 0 0 0 1px #ff6b74 inset, 0 10px 30px rgba(255,45,58,0.4)">Entrer dans la partie</a>
-<a href="/bonus" style="color: #f4f1e8; text-decoration: none; font-weight: 700; font-size: 17px; padding: 16px 26px; border-radius: 14px; border: 1px solid #5a1a20; background: #1f1416">Voir les bonus</a>
+<main id="contenu">
+<section class="hero">
+<div class="hero__decor" aria-hidden="true"><span>♠</span><span>♥</span></div>
+<div class="container hero__grid">
+<div class="hero__text">
+<p class="hero__suits"><span class="suit suit--black" aria-hidden="true">♠</span> <span class="suit suit--red" aria-hidden="true">♥</span> Le jeu de cartes emblématique camerounais <span class="suit suit--black" aria-hidden="true">♣</span> <span class="suit suit--red" aria-hidden="true">♦</span></p>
+<h1>Ta table de FapFap <span class="accent">t'attend.</span></h1>
+<p class="lead">La distance n'est plus un obstacle. Joue au FapFap avec tes amis ou des joueurs de tout le pays, sur ton téléphone ou sur ton ordinateur. Gagne la manche au cinquième pli, et mieux encore avec un Korat.</p>
+<div class="btn-row">
+<a class="btn btn--primary btn--lg" href="https://jouer.fapfap.fr">Entrer dans la partie</a>
+<a class="btn btn--ghost btn--lg" href="/bonus">Voir les bonus</a>
 </div>
 </div>
-<div style="flex: 1 1 300px; display: flex; justify-content: center; position: relative">
-<div aria-hidden="true" style="position: absolute; width: min(420px, 100%); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(255,45,58,0.35), rgba(255,45,58,0) 70%); top: 60px"></div>
-<div style="position: relative; width: 300px; padding: 10px; border-radius: 40px; background: linear-gradient(160deg,#2a1a1c,#0d0809); box-shadow: 0 0 0 1px #5a1a20, 0 30px 80px rgba(0,0,0,0.7)">
-<img src="/assets/img/table.webp" width="810" height="1440" fetchpriority="high" alt="Une partie gratuite de FapFap en cours à quatre joueurs" style="display: block; width: 100%; aspect-ratio: 810 / 1440; object-fit: cover; border-radius: 30px">
-</div>
-</div>
-</section>
-
-<section style="border-top: 1px solid #2a1215; border-bottom: 1px solid #2a1215; background: linear-gradient(180deg,#140b0c,#0a0607)">
-<div style="max-width: 1200px; margin: 0 auto; padding: 28px 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 20px; text-align: center">
-<div><div style="font-size: 36px; font-weight: 900; color: #ff2d3a">31</div><div style="color: #b8a8a9; font-size: 14px">cartes</div></div>
-<div><div style="font-size: 36px; font-weight: 900; color: #ff2d3a">5</div><div style="color: #b8a8a9; font-size: 14px">plis par manche</div></div>
-<div><div style="font-size: 36px; font-weight: 900; color: #ff2d3a">2 à 4</div><div style="color: #b8a8a9; font-size: 14px">joueurs par table</div></div>
-<div><div style="font-size: 36px; font-weight: 900; color: #ff2d3a">60 s</div><div style="color: #b8a8a9; font-size: 14px">par tour</div></div>
-</div>
-</section>
-
-<section id="jeu" style="max-width: 1200px; margin: 0 auto; padding: 88px 24px 40px">
-<p style="margin: 0 0 10px; color: #ff5a64; font-weight: 700; letter-spacing: 3px; font-size: 13px">01 · COMMENT ÇA MARCHE</p>
-<h2 style="margin: 0 0 40px; font-size: 44px; font-weight: 900; letter-spacing: -1px">Trois étapes, et tu es à table.</h2>
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px">
-<div style="background: linear-gradient(180deg,#1f1416,#120a0b); border: 1px solid #3a1418; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 12px">
-<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#ff2d3a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
-<h3 style="margin: 0; font-size: 22px; font-weight: 800">1. Connecte-toi</h3>
-<p style="margin: 0; color: #c9bbbc; line-height: 1.55">Un clic avec ton compte Google, ou crée ton compte avec un pseudo. Choisis ton avatar.</p>
-</div>
-<div style="background: linear-gradient(180deg,#1f1416,#120a0b); border: 1px solid #3a1418; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 12px">
-<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#ff2d3a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M8 12h8M12 8v8"/></svg>
-<h3 style="margin: 0; font-size: 22px; font-weight: 800">2. Choisis ta table</h3>
-<p style="margin: 0; color: #c9bbbc; line-height: 1.55">Clique sur JOUER, ensuite choisis ou crée une table de 2 à 4 joueurs, avec la mise de ton choix ou en partie gratuite. Table publique ou privée entre amis.</p>
-</div>
-<div style="background: linear-gradient(180deg,#1f1416,#120a0b); border: 1px solid #3a1418; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 12px">
-<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#ff2d3a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M12 13v4M8 21h8M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg>
-<h3 style="margin: 0; font-size: 22px; font-weight: 800">3. Gagne la manche</h3>
-<p style="margin: 0; color: #c9bbbc; line-height: 1.55">Remporte le dernier pli et gagne la manche. Avec un Korat, c'est encore mieux.</p>
+<div class="hero__visual phone-glow">
+<span class="chip chip--a" aria-hidden="true">♠</span>
+<div class="phone phone--hero"><img src="/assets/img/table.webp" width="810" height="1440" fetchpriority="high" alt="Une partie gratuite de FapFap en cours à quatre joueurs"></div>
+<span class="chip chip--b" aria-hidden="true">♥</span>
 </div>
 </div>
 </section>
 
-<section style="max-width: 1200px; margin: 0 auto; padding: 56px 24px">
-<div style="display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start">
-<div style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
-<p style="margin: 0; color: #ff5a64; font-weight: 700; letter-spacing: 3px; font-size: 13px">02 · L'APPLI</p>
-<h2 style="margin: 0; font-size: 44px; font-weight: 900; letter-spacing: -1px">Une vraie table de jeu, partout avec toi.</h2>
-<p style="margin: 0; color: #c9bbbc; font-size: 17px; line-height: 1.6">Cartes triées automatiquement, sons et vibreur, revoir une manche coup par coup, historique de tes parties. Si un joueur quitte la table, la partie continue avec les autres joueurs.</p>
-<ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; color: #e6dcdc">
-<li>♦ Mode portrait et paysage</li>
-<li>♠ Tables privées pour jouer entre amis</li>
-<li>♥ Victoires spéciales : trois 7, Korat, total 16…</li>
+<section class="stats" aria-label="Le jeu en chiffres">
+<div class="container">
+<div class="stat"><b>31</b><span>cartes</span></div>
+<div class="stat"><b>5</b><span>plis par manche</span></div>
+<div class="stat"><b>2 à 4</b><span>joueurs par table</span></div>
+<div class="stat"><b>60 s</b><span>par tour</span></div>
+</div>
+</section>
+
+<section class="section">
+<div class="container">
+<div class="head">
+<p class="kicker">01 · Comment ça marche</p>
+<h2 class="title">Trois étapes, et tu es à table.</h2>
+</div>
+<div class="grid grid--3">
+<article class="card">
+<span class="card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>
+<h3>1. Connecte-toi</h3>
+<p>Un clic avec ton compte Google, ou crée ton compte avec un pseudo. Choisis ton avatar.</p>
+</article>
+<article class="card">
+<span class="card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M8 12h8M12 8v8"/></svg></span>
+<h3>2. Choisis ta table</h3>
+<p>Clique sur JOUER, ensuite choisis ou crée une table de 2 à 4 joueurs, avec la mise de ton choix ou en partie gratuite. Table publique ou privée entre amis.</p>
+</article>
+<article class="card">
+<span class="card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M12 13v4M8 21h8M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg></span>
+<h3>3. Gagne la manche</h3>
+<p>Remporte le dernier pli et gagne la manche. Avec un Korat, c'est encore mieux.</p>
+</article>
+</div>
+</div>
+</section>
+
+<section class="section section--tight">
+<div class="container split">
+<div class="split__text">
+<p class="kicker">02 · L'appli</p>
+<h2 class="title">Une vraie table de jeu, partout avec toi.</h2>
+<p class="lead">Cartes triées automatiquement, sons et vibreur, revoir une manche coup par coup, historique de tes parties. Si un joueur quitte la table, la partie continue avec les autres joueurs.</p>
+<ul class="suit-list">
+<li><span class="suit suit--red" aria-hidden="true">♦</span>Mode portrait et paysage</li>
+<li><span class="suit suit--black" aria-hidden="true">♠</span>Tables privées pour jouer entre amis</li>
+<li><span class="suit suit--red" aria-hidden="true">♥</span>Victoires spéciales : trois 7, Korat, total 16…</li>
 </ul>
 </div>
-<div style="flex: 1 1 480px; min-width: 0; max-width: 560px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px">
-<img loading="lazy" decoding="async" src="/assets/img/connexion.webp" alt="Page de connexion de l'appli FapFap" style="width: 100%; aspect-ratio: 810 / 1440; object-fit: cover; border-radius: 22px; border: 1px solid #5a1a20">
-<img loading="lazy" decoding="async" src="/assets/img/accueil.webp" alt="Page d'accueil de l'appli FapFap, solde à 0" style="width: 100%; aspect-ratio: 810 / 1440; object-fit: cover; border-radius: 22px; border: 1px solid #5a1a20">
+<div class="phones">
+<div class="phone"><img src="/assets/img/connexion.webp" width="810" height="1440" loading="lazy" alt="Page de connexion de l'appli FapFap"></div>
+<div class="phone"><img src="/assets/img/accueil.webp" width="810" height="1440" loading="lazy" alt="Page d'accueil de l'appli FapFap, solde à 0"></div>
 </div>
 </div>
 </section>
 
-<section style="max-width: 1200px; margin: 0 auto; padding: 56px 24px">
-<div class="promo" style="border-radius: 28px; padding: 48px; background: radial-gradient(120% 140% at 0% 0%, #4a0d12 0%, #1a0a0c 55%, #0d0607 100%); border: 1px solid #7a1f27; display: flex; flex-wrap: wrap; gap: 32px; align-items: center; justify-content: space-between">
-<div style="flex: 1 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
-<p style="margin: 0; color: #ff8a92; font-weight: 700; letter-spacing: 3px; font-size: 13px">03 · BONUS</p>
-<p style="margin: 0; color: #f4f1e8; font-size: 30px; font-weight: 800; line-height: 1.3; letter-spacing: -0.5px">De nombreux bonus t'attendent pour tes premiers pas, à chaque palier de manches, à chaque statut de victoire, et chaque mois pour les plus fidèles.</p>
+<section class="section section--tight">
+<div class="container">
+<div class="promo">
+<div class="promo__text">
+<p class="kicker">03 · Bonus</p>
+<p>De nombreux bonus t'attendent pour tes premiers pas, à chaque palier de manches, à chaque statut de victoire, et chaque mois pour les plus fidèles.</p>
 </div>
-<div style="display: flex; flex-direction: column; align-items: center; gap: 14px">
-<a href="/bonus" style="background: linear-gradient(180deg,#ff3b47,#c81822); color: #fff; text-decoration: none; font-weight: 800; padding: 14px 26px; border-radius: 14px; box-shadow: 0 0 0 1px #ff6b74 inset">Découvrir les bonus</a>
+<a class="btn btn--primary btn--lg" href="/bonus">Découvrir les bonus</a>
 </div>
-</div>
-</section>
-
-<section style="max-width: 1200px; margin: 0 auto; padding: 56px 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px">
-<div style="background: #140b0c; border: 1px solid #3a1418; border-radius: 20px; padding: 32px; display: flex; flex-direction: column; gap: 12px">
-<p style="margin: 0; color: #ff5a64; font-weight: 700; letter-spacing: 3px; font-size: 13px">04 · INSTALLER</p>
-<h3 style="margin: 0; font-size: 28px; font-weight: 900">Pas d'appli à télécharger</h3>
-<p style="margin: 0; color: #c9bbbc; line-height: 1.6">Ouvre jouer.fapfap.fr dans ton navigateur, puis « Ajouter à l'écran d'accueil ». L'icône FapFap s'installe comme une appli, sur iPhone comme sur Android.</p>
 </div>
 </section>
 
-<section style="max-width: 1200px; margin: 0 auto; padding: 56px 24px 88px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 22px">
-<img loading="lazy" decoding="async" src="/assets/img/logo.webp" alt="Logo FapFap" style="width: 120px; height: 120px; border-radius: 50%; box-shadow: 0 0 60px rgba(255,45,58,0.45)">
-<h2 style="margin: 0; font-size: 48px; font-weight: 900; letter-spacing: -1px">La table est ouverte.</h2>
-<p style="margin: 0; color: #c9bbbc; font-size: 18px">Le prochain pli, c'est le tien.</p>
-<a href="https://jouer.fapfap.fr" style="background: linear-gradient(180deg,#ff3b47,#c81822); color: #fff; text-decoration: none; font-weight: 800; font-size: 18px; padding: 18px 34px; border-radius: 14px; box-shadow: 0 0 0 1px #ff6b74 inset, 0 10px 30px rgba(255,45,58,0.4)">Jouer maintenant</a>
+<section class="section section--tight">
+<div class="container">
+<article class="card" style="flex-direction: row; flex-wrap: wrap; align-items: center; gap: 24px">
+<span class="card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg></span>
+<div style="display: grid; gap: 8px; flex: 1 1 420px">
+<p class="kicker">04 · Installer</p>
+<h3 class="title title--sm">Pas d'appli à télécharger</h3>
+<p>Ouvre jouer.fapfap.fr dans ton navigateur, puis « Ajouter à l'écran d'accueil ». L'icône FapFap s'installe comme une appli, sur iPhone comme sur Android.</p>
+</div>
+</article>
+</div>
 </section>
 
-<footer style="border-top: 1px solid #2a1215; background: #070405">
-<div style="max-width: 1200px; margin: 0 auto; padding: 36px 24px; display: flex; flex-wrap: wrap; gap: 20px 40px; align-items: flex-start; justify-content: space-between; color: #b8a8a9; font-size: 14px">
-<div style="display: flex; flex-direction: column; gap: 8px; max-width: 360px">
-<span style="font-weight: 900; color: #f4f1e8; letter-spacing: 2px">FAP FAP</span>
-<span>Le jeu de cartes du Cameroun, en ligne.</span>
+<section class="section">
+<div class="container cta">
+<img src="/assets/img/logo.webp" alt="" width="128" height="128" loading="lazy">
+<h2 class="title">La table est ouverte.</h2>
+<p class="lead">Le prochain pli, c'est le tien.</p>
+<a class="btn btn--primary btn--lg" href="https://jouer.fapfap.fr">Jouer maintenant</a>
 </div>
-<nav aria-label="Liens du pied de page" style="display: flex; flex-wrap: wrap; gap: 10px 24px">
-<a href="/" style="color: #b8a8a9">Accueil</a>
-<a href="/bonus" style="color: #b8a8a9">Bonus</a>
-<a href="/faq" style="color: #b8a8a9">FAQ</a>
-<a href="https://jouer.fapfap.fr/confidentialite" style="color: #b8a8a9">Confidentialité</a>
-<a href="mailto:support@fapfap.fr" style="color: #b8a8a9">support@fapfap.fr</a>
-<a href="#cookies" data-cookies style="color: #b8a8a9">Gérer les cookies</a>
-</nav>
-<span>© 2026 FapFap. Tous droits réservés.</span>
+</section>
+</main>
+
+<footer class="site-footer">
+<div class="container">
+<div>
+<a class="brand" href="/"><img src="/assets/img/logo.webp" alt="" width="36" height="36" loading="lazy">FAP FAP</a>
+<p style="margin-top: 10px">Le jeu de cartes emblématique camerounais, en ligne.</p>
+</div>
+<ul class="footer-links" aria-label="Liens du pied de page">
+<li><a href="/">Accueil</a></li>
+<li><a href="/bonus">Bonus</a></li>
+<li><a href="/faq">FAQ</a></li>
+<li><a href="https://jouer.fapfap.fr/confidentialite">Confidentialité</a></li>
+<li><a href="mailto:support@fapfap.fr">support@fapfap.fr</a></li>
+<li><a href="#cookies" data-cookies>Gérer les cookies</a></li>
+</ul>
+<p class="footer-legal">© 2026 FapFap. Tous droits réservés.</p>
 </div>
 </footer>
-</div>
+
 <dialog id="cookies" aria-labelledby="cookies-titre">
 <h2 id="cookies-titre">Gérer les cookies</h2>
 <p>Ce site n'utilise aucun cookie publicitaire ni de mesure d'audience. Il ne dépose aucun cookie sur ton appareil : il n'y a donc rien à accepter ni à refuser.</p>
 <p>L'application de jeu, sur jouer.fapfap.fr, garde seulement ta session de connexion sur ton appareil, pour que tu restes connecté.</p>
-<form method="dialog"><button type="submit">J'ai compris</button></form>
+<form method="dialog"><button class="btn btn--primary" type="submit">J'ai compris</button></form>
 </dialog>
 </body>
 </html>
