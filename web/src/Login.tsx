@@ -49,7 +49,7 @@ export function Welcome(props: {
         <h1 className="login-logo">
           <img src="/icon-512.png" alt="FapFap" width={512} height={512} />
         </h1>
-        <p className="muted">Prototype de test entre amis.</p>
+        <p className="muted">Le jeu de cartes à 5 plis, en ligne.</p>
         {props.hasInvite && <p className="notice">Tu as été invité à une table. Connecte-toi ou crée un compte pour la rejoindre.</p>}
 
         <div className="seg" role="tablist">
