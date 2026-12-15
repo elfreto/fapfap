@@ -867,5 +867,10 @@ button.card { cursor: pointer; }
 .win-badge.platinum { background: linear-gradient(#ffffff, #b9c3cf 60%, #7e8a99); color: #111; }
 .home-offer { width: 100%; padding: 12px 14px; border-radius: 16px; border: 1px solid #ff2d3a; background: #b0101c55; color: var(--ink); font-weight: 700; cursor: pointer; }
 
+/* Profil › Informations personnelles */
+.personal-form { display: grid; gap: 6px; }
+.personal-form label { margin-top: 4px; }
+.personal-form .btn { margin-top: 8px; }
+.personal-ok { margin: 0; color: #3ddc84; font-weight: 700; }
 /* Accueil : mention 18 ans et plus */
 .home-age { margin: 4px 0 8px; text-align: center; font-size: 13px; color: var(--muted); }
