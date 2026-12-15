@@ -6,6 +6,7 @@ import {
   bonusExpiry,
   bonusWarning,
   BONUS_ROUNDS,
+  bonusMinStake,
   canPlay,
   firstDepositBonus,
   playable,
@@ -28,6 +29,10 @@ describe("bonus de premier dépôt (cahier des charges du 14/12/2026)", () => {
 
   it("débloqué après 30 manches, valable 7 jours", () => {
     expect(BONUS_ROUNDS).toBe(30);
+    expect(bonusMinStake(500)).toBe(50);
+    expect(bonusMinStake(100)).toBe(50);
+    expect(bonusMinStake(1000)).toBe(100);
+    expect(bonusMinStake(2000)).toBe(200);
     const d = new Date("2026-12-15T10:00:00Z");
     expect(bonusExpiry(d).toISOString()).toBe("2026-12-22T10:00:00.000Z");
   });

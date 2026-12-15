@@ -104,7 +104,7 @@ function RulesBody() {
           <li>Bonus de fidélité : dès 1 000 victoires, l'équipe peut te proposer 100 Ꞙ de bonus, au plus une fois par mois.</li>
           <li>Chaque bonus t'est proposé : tu l'acceptes ou tu le refuses. Plusieurs bonus peuvent être en cours en même temps.</li>
           <li>Le bonus est bloqué : il ne sert jamais à miser, même si ton argent réel ne suffit pas. Tes mises et tes gains sont toujours en argent réel.</li>
-          <li>Quand tu as joué 30 manches payantes dans les 7 jours qui suivent l'acceptation, tout le bonus passe en argent réel. Sinon il expire. Un retrait avant le déblocage annule les bonus bloqués.</li>
+          <li>Quand tu as joué 30 manches payantes dans les 7 jours qui suivent l'acceptation (seules comptent les manches misées à au moins 10 % du bonus, et au moins 50 Ꞙ), tout le bonus passe en argent réel. Sinon il expire. Un retrait avant le déblocage annule les bonus bloqués.</li>
         </ul>
         <p className="muted">
           Détails dans les{" "}

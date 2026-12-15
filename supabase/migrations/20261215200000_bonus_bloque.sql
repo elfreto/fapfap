@@ -2,6 +2,7 @@
 -- - le bonus ne sert jamais à miser : mises et gains d'une manche ne touchent que l'argent réel ;
 -- - il se débloque (tout passe en argent réel) quand le joueur a joué 30 manches payantes
 --   dans les 7 jours qui suivent l'acceptation ; sinon il expire (passe à 0) ;
+-- - seules comptent les manches dont la mise vaut au moins 10 % du bonus, avec un minimum de 50 (LeCerf, 15/12/2026) ;
 -- - un retrait avant le déblocage annule toujours les bonus en cours.
 -- bonuses.wagered compte désormais les manches payantes jouées, bonuses.target = 30.
 
@@ -146,10 +147,11 @@ begin
       end if;
     end if;
 
-    -- Déblocage : chaque manche payante réglée avant l'échéance compte 1 pour chaque bonus bloqué ; 30 → argent réel.
+    -- Déblocage : chaque manche réglée avant l'échéance, avec une mise d'au moins 10 % du bonus (minimum 50),
+    -- compte 1 pour ce bonus bloqué ; 30 → argent réel.
     if e->>'reason' = 'manche' and v_stake > 0 then
       for bon in select * from bonuses where player_id = v_player and status = 'actif' order by expires_at, id for update loop
-        if now() < bon.expires_at then
+        if now() < bon.expires_at and v_stake >= greatest(50, ceil(bon.initial / 10.0)) then
           update bonuses set wagered = wagered + 1 where id = bon.id returning * into bon;
           insert into bonus_ledger (bonus_id, player_id, table_id, round_no, amount, wager, reason)
           values (bon.id, v_player, p_id, p_round_no, 0, 1, 'manche');

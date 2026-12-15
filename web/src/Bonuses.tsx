@@ -11,6 +11,7 @@ import {
   WIN_STATUSES,
   bonusKindLabel,
   bonusKindReason,
+  bonusMinStake,
   bonusWarning,
   timeLeftLabel,
   winStatus,
@@ -103,7 +104,8 @@ export function BonusSection({
           </div>
           <p className="tx-hint">
             {amt(b.initial)} de bonus {bonusKindReason(b.kind)}. Il reste bloqué (il ne sert pas à miser) et passe en argent réel quand tu
-            joues {BONUS_ROUNDS} manches payantes dans les {BONUS_DAYS} jours après l'acceptation. Un retrait avant l'annule.
+            joues {BONUS_ROUNDS} manches à {amt(bonusMinStake(b.initial))} de mise ou plus dans les {BONUS_DAYS} jours après l'acceptation. Un retrait avant
+            l'annule.
           </p>
           {refusing === b.id ? (
             <div className="bonus-buttons">
@@ -146,7 +148,8 @@ export function BonusSection({
           ) : (
             "Aucun bonus bloqué. "
           )}
-          Le bonus reste bloqué : il ne sert pas à miser et se débloque après {BONUS_ROUNDS} manches payantes en {BONUS_DAYS} jours.
+          Le bonus reste bloqué : il ne sert pas à miser et se débloque après {BONUS_ROUNDS} manches payantes en {BONUS_DAYS} jours (mise d'au moins 10 % du
+          bonus).
         </p>
       )}
 
@@ -237,8 +240,8 @@ function ActiveBonus({ bonus }: { bonus: BonusInfo }) {
       </div>
       {warning && <p className="bonus-warn">{warning}</p>}
       <p className="tx-hint">
-        Bonus bloqué de {amt(bonus.initial)} : il ne sert pas à miser. À {fmt(bonus.target)} manches payantes jouées avant l'échéance, il passe en argent
-        réel. Un retrait avant annule les bonus bloqués.
+        Bonus bloqué de {amt(bonus.initial)} : il ne sert pas à miser. À {fmt(bonus.target)} manches jouées avant l'échéance avec une mise d'au moins{" "}
+        {amt(bonusMinStake(bonus.initial))}, il passe en argent réel. Un retrait avant annule les bonus bloqués.
       </p>
     </div>
   );

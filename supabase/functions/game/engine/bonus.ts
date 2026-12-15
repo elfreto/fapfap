@@ -9,8 +9,8 @@
  *   Platinum (2 000), chacun avec un bonus égal au nombre de victoires.
  * - Bonus BLOQUÉ (LeCerf, 15/12/2026) : il ne sert jamais à miser, même si l'argent réel manque.
  *   Les mises et les gains ne touchent que l'argent réel (plus de collusion possible pour transformer le bonus).
- * - Déblocage : quand le joueur a joué 30 manches payantes (mise > 0) dans les 7 jours qui suivent l'acceptation,
- *   tout le bonus passe en argent réel.
+ * - Déblocage : quand le joueur a joué 30 manches payantes dans les 7 jours qui suivent l'acceptation,
+ *   tout le bonus passe en argent réel. Seules comptent les manches misées à au moins 10 % du bonus (minimum 50).
  * - À l'échéance, ou si le joueur demande un retrait avant le déblocage, le bonus passe à 0.
  *
  * La base applique les mêmes règles (fonction commit_table et bonus_*), ce fichier sert à l'affichage et aux tests.
@@ -22,6 +22,14 @@ export const BONUS_CAP = 2_000;
 export const BONUS_DAYS = 7;
 /** Manches payantes à jouer avant l'échéance pour débloquer le bonus. */
 export const BONUS_ROUNDS = 30;
+/** Une manche ne compte que si sa mise vaut au moins 10 % du bonus, et au moins 50 (LeCerf, 15/12/2026, anti-collusion). */
+export const BONUS_MIN_STAKE_PERCENT = 10;
+export const BONUS_MIN_STAKE_FLOOR = 50;
+
+/** Mise minimale pour qu'une manche compte dans le déblocage de ce bonus. */
+export function bonusMinStake(initial: number): number {
+  return Math.max(BONUS_MIN_STAKE_FLOOR, Math.ceil((initial * BONUS_MIN_STAKE_PERCENT) / 100));
+}
 /** Le joueur est prévenu 48 h puis 24 h avant l'échéance. */
 export const BONUS_WARNING_HOURS = [48, 24] as const;
 
