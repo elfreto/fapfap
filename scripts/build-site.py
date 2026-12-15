@@ -132,7 +132,7 @@ FAQ_JEU = [
 ]
 FAQ_BONUS = [
     ("Le bonus est-il ajouté automatiquement ?", "Non, il t'est proposé dans l'appli. Tu choisis de l'accepter ou de le refuser."),
-    ("Puis-je retirer mon bonus tout de suite ?", "Non. Il est bloqué jusqu'à ce que tu joues 30 manches, misées à au moins 10 % du bonus, dans les 7 jours qui suivent son acceptation ; il passe alors en argent réel."),
+    ("Puis-je retirer mon bonus tout de suite ?", "Non. Il est bloqué jusqu'à ce que tu joues 30 manches, misées à au moins 10 % du bonus, dans les 7 jours qui suivent son acceptation ; il est alors débloqué."),
     ("Que se passe-t-il si je fais un retrait ?", "Les bonus pas encore convertis sont annulés."),
     ("Les parties gratuites comptent-elles ?", "Non. Les paliers d'activité ne comptent pas les manches jouées gratuitement."),
 ]
@@ -294,9 +294,9 @@ BONUS = f"""
 </div>
 <div class="grid grid--4">
 <article class="card"><span class="step">1</span><h3>Accepte le bonus</h3><p>Il s'affiche dans l'appli. Accepte-le ou refuse-le. Plusieurs bonus peuvent être en cours en même temps.</p></article>
-<article class="card"><span class="step">2</span><h3>Il reste bloqué</h3><p>Le bonus ne sert pas à miser et ne se retire pas. Tes mises sont toujours en argent réel.</p></article>
+<article class="card"><span class="step">2</span><h3>Il reste bloqué</h3><p>Le bonus ne sert pas à miser et ne se retire pas.</p></article>
 <article class="card"><span class="step">3</span><h3>Joue 30 manches</h3><p>30 manches en 7 jours, misées à au moins 10 % du bonus. Sinon le bonus expire.</p></article>
-<article class="card"><span class="step">4</span><h3>Il devient réel</h3><p>Tout le bonus passe en argent réel et peut être retiré.</p></article>
+<article class="card"><span class="step">4</span><h3>Il est débloqué</h3><p>Tout le bonus est débloqué et peut être retiré.</p></article>
 </div>
 <p class="center muted" style="margin-top: 32px">Une question sur les bonus ? <a href="/faq">Consulte la FAQ</a>.</p>
 </div>
