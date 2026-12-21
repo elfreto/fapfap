@@ -753,11 +753,10 @@ function Outcome({
   return (
     <div className={`outcome ${won ? "win" : "lost"}`}>
       <p className="outcome-round">Manche n°{view.table.roundNo}</p>
-      <h2 className="outcome-title">{won ? "TU AS WIN LE GUIO" : "TU AS LOST LE GUIO"}</h2>
+      <h2 className="outcome-title">{won ? "Tu as win" : "Tu as lost"}</h2>
       {won && !isFreeStake(view.table.stake) && (
         <p className="outcome-gain">
           <b>+ {fmt(gross)}</b>
-          <span>Pot brut avant commission</span>
         </p>
       )}
       {isFreeStake(view.table.stake) && (
