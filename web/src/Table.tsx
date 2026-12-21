@@ -386,17 +386,11 @@ export function Table({
               </svg>
             ))}
           </div>
-          {ended && !dealing && phase === "korat" && (
-            <div className="korat-boom" role="status" aria-label="Korat">
-              <span className="kb-flash" />
-              <span className="kb-rays" />
-              <span className="kb-ring" />
-              <span className="kb-ring kb-ring2" />
-              {Array.from({ length: 14 }, (_, i) => (
-                <span key={i} className="kb-spark" style={{ "--a": `${i * 25.7}deg`, "--d": `${(i % 4) * 0.06}s` } as CSSProperties} />
-              ))}
-              <span className="kb-word">KORAT</span>
-            </div>
+          {ended && !dealing && phase === "korat" && round?.result && (
+            <KoratBoom
+              card={round.result.winningCard}
+              label={round.result.special ? (SPECIAL_RULES.find((r) => r.kind === round.result!.special!.special.kind)?.label ?? null) : null}
+            />
           )}
 
           <div className="center-info">
@@ -753,11 +747,10 @@ function Outcome({
   return (
     <div className={`outcome ${won ? "win" : "lost"}`}>
       <p className="outcome-round">Manche n°{view.table.roundNo}</p>
-      <h2 className="outcome-title">{won ? "TU AS WIN LE GUIO" : "TU AS LOST LE GUIO"}</h2>
+      <h2 className="outcome-title">{won ? "Tu as win" : "Tu as lost"}</h2>
       {won && !isFreeStake(view.table.stake) && (
         <p className="outcome-gain">
           <b>+ {fmt(gross)}</b>
-          <span>Pot brut avant commission</span>
         </p>
       )}
       {isFreeStake(view.table.stake) && (
@@ -900,6 +893,34 @@ function Result({
       ) : (
         !canNext && <p className="muted small">{isFreeStake(table.stake) ? "Il faut au moins 2 joueurs." : "Il faut au moins 2 joueurs avec 2 × la mise."}</p>
       )}
+    </div>
+  );
+}
+
+/**
+ * Animation Korat (2 s), sans arrière-plan : le mot KORAT explose (lettres projetées depuis le centre), puis la carte gagnante du 5e pli
+ * arrive en dessous avec son nom (ex. « 3 Koubi »). Korat par main spéciale : nom de la main à la place de la carte.
+ */
+export function KoratBoom({ card, label }: { card: Card | null; label: string | null }) {
+  return (
+    <div className="korat-boom" role="status" aria-label={`Korat${card ? ` : ${cardLabel(card)}` : label ? ` : ${label}` : ""}`}>
+      <div className="kb-stack">
+        <span className="kb-word" aria-hidden="true">
+          {[..."KORAT"].map((l, i) => (
+            <span key={i} className="kb-letter" style={{ "--i": i - 2 } as CSSProperties}>{l}</span>
+          ))}
+        </span>
+        {card ? (
+          <div className="kb-card">
+            <CardFace card={card} size="lg" />
+            <span className="kb-name">{cardLabel(card)}</span>
+          </div>
+        ) : label ? (
+          <div className="kb-card">
+            <span className="kb-name">{label}</span>
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
