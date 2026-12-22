@@ -1,4 +1,5 @@
 import { useWakeLock } from "./wakeLock.ts";
+import { createPortal } from "react-dom";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Card, SPECIAL_RULES, cardId, isFreeStake, requiredBalance, sameCard, tableAmounts } from "@fapfap/engine";
 import { ApiError, type TableView, call, realtimeClient } from "./api.ts";
@@ -387,10 +388,7 @@ export function Table({
             ))}
           </div>
           {ended && !dealing && phase === "korat" && round?.result && (
-            <KoratBoom
-              card={round.result.winningCard}
-              label={round.result.special ? (SPECIAL_RULES.find((r) => r.kind === round.result!.special!.special.kind)?.label ?? null) : null}
-            />
+            <KoratBoom />
           )}
 
           <div className="center-info">
@@ -898,29 +896,26 @@ function Result({
 }
 
 /**
- * Animation Korat (2 s), sans arrière-plan : le mot KORAT explose (lettres projetées depuis le centre), puis la carte gagnante du 5e pli
- * arrive en dessous avec son nom (ex. « 3 Koubi »). Korat par main spéciale : nom de la main à la place de la carte.
+ * Animation Korat (2 s), sans arrière-plan ni carte : le mot KORAT arrive en tourbillon en grossissant
+ * jusqu'à remplir l'écran, puis explose trois fois (la 3e éparpille les lettres).
+ * Rendu dans <body> pour couvrir tout l'écran (la table est transformée, ce qui piégerait un position: fixed).
  */
-export function KoratBoom({ card, label }: { card: Card | null; label: string | null }) {
-  return (
-    <div className="korat-boom" role="status" aria-label={`Korat${card ? ` : ${cardLabel(card)}` : label ? ` : ${label}` : ""}`}>
-      <div className="kb-stack">
-        <span className="kb-word" aria-hidden="true">
-          {[..."KORAT"].map((l, i) => (
-            <span key={i} className="kb-letter" style={{ "--i": i - 2 } as CSSProperties}>{l}</span>
+export function KoratBoom() {
+  return createPortal(
+    <div className="korat-boom" role="status" aria-label="Korat">
+      <div className="kb-spin">
+        <div className="kb-pulse">
+          {[1, 2, 3].map((n) => (
+            <span key={n} className={`kb-ghost kb-ghost${n}`} aria-hidden="true">KORAT</span>
           ))}
-        </span>
-        {card ? (
-          <div className="kb-card">
-            <CardFace card={card} size="lg" />
-            <span className="kb-name">{cardLabel(card)}</span>
-          </div>
-        ) : label ? (
-          <div className="kb-card">
-            <span className="kb-name">{label}</span>
-          </div>
-        ) : null}
+          <span className="kb-word" aria-hidden="true">
+            {[..."KORAT"].map((l, i) => (
+              <span key={i} className="kb-letter" style={{ "--i": i - 2 } as CSSProperties}>{l}</span>
+            ))}
+          </span>
+        </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

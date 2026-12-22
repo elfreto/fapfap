@@ -333,28 +333,37 @@ button.card { cursor: pointer; }
 .outcome .btn.primary { background: linear-gradient(#2a2a30, #0e0e11); color: #fff; }
 @keyframes outcome-in { from { transform: scale(0.6); opacity: 0; } }
 
-/* Korat (2 s), sans arrière-plan : le mot KORAT explose sur la table, puis la carte gagnante arrive en dessous */
-.korat-boom { position: absolute; inset: 0; z-index: 9; display: grid; place-items: center; pointer-events: none; }
-.kb-stack { position: relative; display: grid; justify-items: center; gap: calc(var(--W) * 0.03); animation: kb-out 2s ease-in both; }
-.kb-word { display: flex; font-size: calc(var(--W) * 0.24); font-weight: 900; line-height: 1; letter-spacing: -0.02em; animation: kb-shake 0.3s linear 0.25s both; }
-.kb-letter { display: inline-block; color: #fff36b; -webkit-text-stroke: calc(0.9 * var(--u)) #5a0a00; paint-order: stroke fill;
-  text-shadow: 0 calc(1.2 * var(--u)) 0 #5a0a00, 0 0 calc(4 * var(--u)) #000;
-  animation: kb-letter 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) calc(0.03s * (var(--i) + 2)) both, kb-glow 0.6s ease-out 0.25s both; }
-.kb-card { display: grid; justify-items: center; gap: calc(1.2 * var(--u)); animation: kb-card 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) 0.55s both; }
-.kb-card .card { width: calc(var(--W) * 0.26); height: calc(var(--W) * 0.364); border-radius: calc(var(--W) * 0.025); box-shadow: 0 0 0 calc(0.6 * var(--u)) #ffd24a, 0 0 calc(5 * var(--u)) #ff9a1f, 0 calc(1.5 * var(--u)) calc(4 * var(--u)) #000c; }
-.kb-name { font-size: calc(var(--W) * 0.075); font-weight: 900; color: #fff; letter-spacing: 0.02em; -webkit-text-stroke: calc(0.5 * var(--u)) #000; paint-order: stroke fill; text-shadow: 0 calc(0.5 * var(--u)) calc(1.5 * var(--u)) #000; }
-/* Chaque lettre jaillit du centre, éclatée et tournoyante, puis se pose à sa place */
-@keyframes kb-letter {
-  0% { transform: translateX(calc(var(--i) * -100%)) scale(0) rotate(calc(var(--i) * 70deg)); opacity: 0; }
-  35% { transform: translate(calc(var(--i) * 45%), calc((var(--i) * var(--i) - 2) * -12%)) scale(1.7) rotate(calc(var(--i) * -12deg)); opacity: 1; }
-  70% { transform: scale(0.92) rotate(calc(var(--i) * 3deg)); }
-  100% { transform: none; opacity: 1; }
+/* Korat (2 s), sans arrière-plan : KORAT arrive en tourbillon jusqu'à remplir l'écran, puis explose trois fois */
+.korat-boom { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; pointer-events: none; overflow: hidden; }
+.kb-spin { animation: kb-spin 1s cubic-bezier(0.3, 0, 0.2, 1) both; }
+.kb-pulse { position: relative; display: grid; place-items: center; animation: kb-pulse 2s linear both; }
+.kb-word, .kb-ghost { grid-area: 1 / 1; font-size: min(21vw, 40vh); font-weight: 900; line-height: 1; letter-spacing: -0.02em; white-space: nowrap; }
+.kb-word { display: flex; }
+.kb-letter { display: inline-block; color: #fff36b; -webkit-text-stroke: 0.035em #5a0a00; paint-order: stroke fill;
+  text-shadow: 0 0.04em 0 #5a0a00, 0 0 0.12em #000;
+  animation: kb-glow 2s linear both, kb-scatter 0.4s cubic-bezier(0.2, 0.6, 0.4, 1) 1.6s both; }
+/* Onde du mot à chaque explosion : une copie lumineuse qui grossit et s'efface */
+.kb-ghost { color: transparent; -webkit-text-stroke: 0.04em #fff3a8; text-shadow: 0 0 0.2em #ff9a1f, 0 0 0.05em #fff; opacity: 0; }
+.kb-ghost1 { animation: kb-wave 0.45s ease-out 1s both; }
+.kb-ghost2 { animation: kb-wave 0.45s ease-out 1.3s both; }
+.kb-ghost3 { animation: kb-wave 0.45s ease-out 1.6s both; }
+@keyframes kb-spin { 0% { transform: scale(0.02) rotate(-1080deg); opacity: 0; } 10% { opacity: 1; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
+/* Trois explosions à 1 s, 1,3 s et 1,6 s */
+@keyframes kb-pulse {
+  0%, 50% { transform: scale(1); }
+  53% { transform: scale(1.18); } 62% { transform: scale(0.96); } 65% { transform: scale(1); }
+  68% { transform: scale(1.22); } 77% { transform: scale(0.96); } 80% { transform: scale(1); }
+  83% { transform: scale(1.3); } 100% { transform: scale(1.3); }
 }
-@keyframes kb-glow { 0% { text-shadow: 0 calc(1.2 * var(--u)) 0 #5a0a00, 0 0 calc(3 * var(--u)) #fff, 0 0 calc(10 * var(--u)) #fff, 0 0 calc(22 * var(--u)) #ff9a1f; }
-  100% { text-shadow: 0 calc(1.2 * var(--u)) 0 #5a0a00, 0 0 calc(4 * var(--u)) #000; } }
-@keyframes kb-shake { 0%, 100% { translate: 0 0; } 20% { translate: calc(-1.4 * var(--u)) calc(0.8 * var(--u)); } 40% { translate: calc(1.2 * var(--u)) calc(-1 * var(--u)); } 60% { translate: calc(-0.8 * var(--u)) calc(0.6 * var(--u)); } 80% { translate: calc(0.5 * var(--u)) 0; } }
-@keyframes kb-card { 0% { transform: translateY(calc(8 * var(--u))) scale(0.2) rotateY(90deg); opacity: 0; } 70% { transform: translateY(0) scale(1.08) rotateY(0); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
-@keyframes kb-out { 0%, 85% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.25); opacity: 0; } }
+@keyframes kb-glow {
+  0%, 49% { text-shadow: 0 0.04em 0 #5a0a00, 0 0 0.12em #000; }
+  52%, 67%, 82% { text-shadow: 0 0.04em 0 #5a0a00, 0 0 0.08em #fff, 0 0 0.3em #fff, 0 0 0.6em #ff9a1f; }
+  62%, 77% { text-shadow: 0 0.04em 0 #5a0a00, 0 0 0.12em #000; }
+  100% { text-shadow: 0 0.04em 0 #5a0a00, 0 0 0.3em #ff9a1f; }
+}
+@keyframes kb-wave { 0% { transform: scale(1); opacity: 0.9; } 100% { transform: scale(1.8); opacity: 0; } }
+/* 3e explosion : les lettres sont projetées dans tous les sens et disparaissent */
+@keyframes kb-scatter { to { transform: translate(calc(var(--i) * 60%), calc((var(--i) * var(--i) - 2) * 45%)) rotate(calc(var(--i) * 40deg + 20deg)) scale(1.6); opacity: 0; } }
 
 .modal { position: fixed; inset: 0; background: #000a; display: grid; place-items: center; padding: 16px; z-index: 10; }
 .modal-box { background: linear-gradient(#1f1416, #0a0607); border: 2px solid #5a1a20; border-radius: 16px; padding: 16px 18px; width: min(420px, 100%); display: grid; gap: 8px; max-height: 90dvh; overflow: auto; }
