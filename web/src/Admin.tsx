@@ -757,7 +757,8 @@ function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved
   // Rakeback = bonus joueurs payés par la plateforme (imputé sur la commission, cahier des charges § 7.3) :
   // bonus converti en argent réel (le bonus bloqué ne se mise plus depuis le 15/12/2026 ; « joué » ne reste que pour l'historique).
   const d = totals.deposit_bonus ?? null;
-  const rakeback = d ? d.converted + d.played : 0;
+  // + bonus quotidiens de 1 % acceptés (versés en argent réel, pris sur les commissions, LeCerf 29/12/2026).
+  const rakeback = d ? d.converted + d.played + (d.daily ?? 0) : 0;
   const commissionNette = totals.commissions - rakeback;
   return (
     <section className="adm-sums" aria-label="Bilan">
@@ -797,6 +798,7 @@ function AdminTotalsTables({ totals, reserved }: { totals: AdminTotals; reserved
             ["Convertis en argent réel", d.converted],
             ["Expirés", d.expired],
             ["Annulés par un retrait", d.cancelled],
+            ["Bonus quotidiens versés (1 %)", d.daily ?? 0],
           ]}
         />
       )}

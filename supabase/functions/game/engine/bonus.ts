@@ -94,6 +94,7 @@ export function bonusKindLabel(kind: string): string {
   const st = w ? WIN_STATUSES.find((s) => s.id === w[1]) : undefined;
   if (st) return `Statut ${st.label}`;
   if (/^admin_\d{4}-\d{2}$/.test(kind)) return "Bonus de fidélité";
+  if (isDailyBonus(kind)) return "Bonus quotidien";
   return "Bonus";
 }
 
@@ -107,7 +108,30 @@ export function bonusKindReason(kind: string): string {
   if (st) return `pour tes ${st.wins.toLocaleString("fr-FR")} victoires`;
   const m = /^admin_(\d{4})-(\d{2})$/.exec(kind);
   if (m) return `offert par l'équipe FapFap pour ${m[2]}/${m[1]}`;
+  const q = /^quotidien_(\d{4})-(\d{2})-(\d{2})$/.exec(kind);
+  if (q) return `${DAILY_BONUS_PERCENT} % de tes gains du ${q[3]}/${q[2]}/${q[1]}`;
   return "";
+}
+
+/**
+ * Bonus quotidien (LeCerf, 29/12/2026) : chaque jour à minuit (heure du joueur), 1 % de ses gains de la journée écoulée
+ * lui est proposé en ARGENT RÉEL (pas bloqué) ; s'il l'accepte, il est versé tout de suite sur son solde.
+ * Gains = ce que le joueur a reçu sur ses manches payantes gagnées, commission déduite (sans sa mise rendue),
+ * additionnés sur la journée puis arrondis au Ꞙ inférieur. Pris sur les commissions (Rakeback du Bilan).
+ * Valable 7 jours comme les autres bonus (BONUS_DAYS) : une offre non acceptée dans ce délai expire.
+ * La base applique la règle (fonction daily_bonus_offer).
+ */
+export const DAILY_BONUS_PERCENT = 1;
+
+/** Bonus quotidien pour les gains d'une journée. */
+export function dailyBonus(gains: number): number {
+  if (!Number.isFinite(gains) || gains <= 0) return 0;
+  return Math.floor((gains * DAILY_BONUS_PERCENT) / 100);
+}
+
+/** Sorte d'un bonus quotidien : « quotidien_2026-12-28 ». */
+export function isDailyBonus(kind: string): boolean {
+  return /^quotidien_\d{4}-\d{2}-\d{2}$/.test(kind);
 }
 
 /** Bonus initial B₀ pour un premier dépôt. */
