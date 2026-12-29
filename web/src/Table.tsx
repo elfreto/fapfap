@@ -1,7 +1,7 @@
 import { useWakeLock } from "./wakeLock.ts";
 import { createPortal } from "react-dom";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { type Card, SPECIAL_RULES, cardId, isFreeStake, requiredBalance, sameCard, tableAmounts } from "@fapfap/engine";
+import { COMMISSION_PERCENT, type Card, SPECIAL_RULES, cardId, isFreeStake, requiredBalance, sameCard, tableAmounts } from "@fapfap/engine";
 import { ApiError, type TableView, call, realtimeClient } from "./api.ts";
 import { Avatar, type AvatarChoice, AvatarPicker } from "./Avatar.tsx";
 import { CardFace, sortHand, cardLabel } from "./cards.tsx";
@@ -878,7 +878,7 @@ function Result({
         </tbody>
       </table>
       <p className="muted small">
-        Gain {fmt(s.gain)} − commission 8 % ({fmt(s.commission)}).
+        Gain {fmt(s.gain)} − commission {COMMISSION_PERCENT} % ({fmt(s.commission)}).
         {table.nextFirstPlayer && ` Prochaine manche : ${name(table.nextFirstPlayer)} commence.`}
       </p>
       </>

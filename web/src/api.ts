@@ -151,7 +151,7 @@ export interface AdminTransaction extends Transaction {
 
 /** Totaux de la page admin. */
 export interface AdminTotals {
-  /** Somme des commissions (8 % du gain brut de chaque manche ; 10 % avant le 14/12/2026). */
+  /** Somme des commissions (10 % du gain brut de chaque manche ; 8 % du 14/12 au 29/12/2026, 10 % avant). */
   commissions: number;
   /** Somme des soldes de tous les joueurs. */
   players_balance: number;

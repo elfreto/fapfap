@@ -62,7 +62,7 @@ function RulesBody() {
           <li>Victoire simple : chaque adversaire paie 1 × la mise.</li>
           <li>Korat (gagner le 5e pli avec un 3) : chaque adversaire paie 2 × la mise.</li>
           <li>Il faut au moins 2 × la mise pour jouer une manche.</li>
-          <li>La plateforme prélève une commission de 8 % sur le gain du vainqueur (jamais sur sa mise, qui lui est rendue).</li>
+          <li>La plateforme prélève une commission de 10 % sur le gain du vainqueur (jamais sur sa mise, qui lui est rendue).</li>
         </ul>
         <h3>Victoires spéciales (dès la distribution, de la plus forte à la plus faible)</h3>
         <ol>
