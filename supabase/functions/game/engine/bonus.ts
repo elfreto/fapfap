@@ -176,4 +176,4 @@ export function amountLabel(n: number): string {
 }
 
 /** Version des CGU que le joueur doit accepter avant son dépôt. */
-export const CGU_VERSION = "2026-12-16";
+export const CGU_VERSION = "2026-12-29";
