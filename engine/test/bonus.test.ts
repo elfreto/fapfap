@@ -74,3 +74,17 @@ describe("bonus admin de fidélité", () => {
     expect(bonusKindReason("admin_2026-12")).toContain("12/2026");
   });
 });
+
+describe("bonus quotidien", () => {
+  it("1 % des gains de la journée, arrondi au Ꞙ inférieur, versé en argent réel", async () => {
+    const { dailyBonus, isDailyBonus } = await import("../src/index.ts");
+    expect(dailyBonus(0)).toBe(0);
+    expect(dailyBonus(99)).toBe(0);
+    expect(dailyBonus(184)).toBe(1);
+    expect(dailyBonus(12_345)).toBe(123);
+    expect(isDailyBonus("quotidien_2026-12-28")).toBe(true);
+    expect(isDailyBonus("admin_2026-12")).toBe(false);
+    expect(bonusKindLabel("quotidien_2026-12-28")).toBe("Bonus quotidien");
+    expect(bonusKindReason("quotidien_2026-12-28")).toBe("1 % de tes gains du 28/12/2026");
+  });
+});

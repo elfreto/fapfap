@@ -7,12 +7,14 @@ import {
   BONUS_MIN_DEPOSIT,
   BONUS_STATUS_LABELS,
   type BonusInfo,
+  DAILY_BONUS_PERCENT,
   UNIT,
   WIN_STATUSES,
   bonusKindLabel,
   bonusKindReason,
   bonusTarget,
   bonusWarning,
+  isDailyBonus,
   timeLeftLabel,
   winStatus,
 } from "@fapfap/engine";
@@ -102,11 +104,18 @@ export function BonusSection({
             <b>{bonusKindLabel(b.kind)}</b>
             <span className="tx-status bonus-propose">{amt(b.initial)}</span>
           </div>
+          {isDailyBonus(b.kind) ? (
+            <p className="tx-hint">
+              {amt(b.initial)} en argent réel : {bonusKindReason(b.kind)}. Si tu l'acceptes, ils arrivent tout de suite sur ton solde : tu peux les
+              miser ou les retirer, sans condition.
+            </p>
+          ) : (
           <p className="tx-hint">
             {amt(b.initial)} de bonus {bonusKindReason(b.kind)}. Il reste bloqué (il ne sert pas à miser) et passe en argent réel quand tu
             as misé {amt(bonusTarget(b.initial))} au total ({BONUS_WAGER} × le bonus) dans les {BONUS_DAYS} jours après l'acceptation. Un retrait avant
             l'annule.
           </p>
+          )}
           {refusing === b.id ? (
             <div className="bonus-buttons">
               <button type="button" className="btn danger" disabled={busy !== null} onClick={() => void answer(b, "bonus_refuse")}>
@@ -152,6 +161,10 @@ export function BonusSection({
         </p>
       )}
 
+      <p className="tx-hint">
+        Bonus quotidien : chaque jour à minuit, {DAILY_BONUS_PERCENT} % de tes gains de la veille t'est proposé en argent réel.
+      </p>
+
       <ul className="bonus-next">
         {nextActivity && (
           <li>
@@ -174,10 +187,13 @@ export function BonusSection({
                   <b>{bonusKindLabel(b.kind)}</b>
                   <span className="tx-ref">
                     {amt(b.initial)}
-                    {b.status === "converti" ? ` · ${amt(b.converted ?? 0)} passés en argent réel` : ""}
+                    {b.status === "converti" && !isDailyBonus(b.kind) ? ` · ${amt(b.converted ?? 0)} passés en argent réel` : ""}
+                    {isDailyBonus(b.kind) ? ` · ${bonusKindReason(b.kind)}` : ""}
                   </span>
                 </div>
-                <span className={`tx-status bonus-${b.status}`}>{BONUS_STATUS_LABELS[b.status]}</span>
+                <span className={`tx-status bonus-${b.status}`}>
+                  {isDailyBonus(b.kind) && b.status === "converti" ? "Versé en argent réel" : BONUS_STATUS_LABELS[b.status]}
+                </span>
               </li>
             ))}
           </ul>

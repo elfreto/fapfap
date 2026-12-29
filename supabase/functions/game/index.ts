@@ -220,6 +220,15 @@ async function expireBonuses() {
   if (error) console.error("bonus_expire_due", error.message);
 }
 
+/**
+ * Bonus quotidien (LeCerf, 29/12/2026) : propose 1 % des gains de chaque journée terminée (minuit, heure du joueur)
+ * depuis la dernière fois. tz = fuseau du navigateur ; la base ignore un fuseau inconnu et ne compte chaque gain qu'une fois.
+ */
+async function offerDailyBonus(playerId: string, tz: unknown) {
+  const { error } = await db.rpc("daily_bonus_offer", { p_player: playerId, p_tz: typeof tz === "string" && tz.length <= 64 ? tz : null });
+  if (error) console.error("daily_bonus_offer", error.message);
+}
+
 /** Bonus du joueur (proposés, en cours, terminés), les plus récents d'abord, avec ses compteurs. */
 async function loadBonuses(playerId: string): Promise<{ bonuses: E.BonusInfo[]; realRounds: number; paidWins: number }> {
   const [b, c] = await Promise.all([
@@ -735,6 +744,7 @@ async function handle(body: Record<string, unknown>, caller: string) {
     }
     case "me": {
       const p = await auth(body.token);
+      await offerDailyBonus(p.id, body.tz);
       return { me: p, ...(await loadBonuses(p.id)) };
     }
     case "bonus_accept":
@@ -748,7 +758,8 @@ async function handle(body: Record<string, unknown>, caller: string) {
         if (m.includes("bonus_introuvable")) throw new HttpError(400, "Ce bonus n'est plus disponible");
         throw error;
       }
-      const me = action === "bonus_accept" ? { ...p, bonus_balance: Number(data) } : p;
+      // Bonus quotidien : versé en argent réel, le solde change aussi (relu).
+      const me = action === "bonus_accept" ? { ...((await loadPlayers([p.id]))[p.id] ?? p), bonus_balance: Number(data) } : p;
       return { me, ...(await loadBonuses(p.id)) };
     }
     case "accept_cgu": {
@@ -831,6 +842,7 @@ async function handle(body: Record<string, unknown>, caller: string) {
       ]);
       if (txs.error) throw txs.error;
       if (accounts.error) throw accounts.error;
+      await offerDailyBonus(p.id, body.tz);
       const [bonuses, bonusMoves] = await Promise.all([loadBonuses(p.id), loadBonusMoves(p.id)]);
       return { me: p, transactions: txs.data, accounts: accounts.data, ...bonuses, bonusMoves };
     }
@@ -939,7 +951,7 @@ async function handle(body: Record<string, unknown>, caller: string) {
         const [bonus, depot] = await Promise.all([
           db.from("caisses_bonus").select("credits_depart, bonus, recharges").maybeSingle(),
           // Vue de la migration 20261214010000 (bonus joueurs).
-          db.from("caisses_bonus_joueurs").select("credite, nombre, propose, refuse, en_cours, converti, joue, expire, annule").maybeSingle(),
+          db.from("caisses_bonus_joueurs").select("credite, nombre, propose, refuse, en_cours, converti, joue, expire, annule, quotidien").maybeSingle(),
         ]);
         totals = {
           methods: moyens,
@@ -959,6 +971,8 @@ async function handle(body: Record<string, unknown>, caller: string) {
                 played: Number(depot.data.joue),
                 expired: Number(depot.data.expire),
                 cancelled: Number(depot.data.annule),
+                // Bonus quotidiens de 1 % versés en argent réel (pris sur les commissions).
+                daily: Number(depot.data.quotidien ?? 0),
               },
           commissions: Number(caisses.data?.caisse_croupier ?? 0),
           players_balance: Number(caisses.data?.soldes_joueurs ?? 0),

@@ -81,13 +81,23 @@ export class ApiError extends Error {
   }
 }
 
+/** Fuseau horaire du navigateur (« Africa/Douala »), null s'il est inconnu. */
+const TIME_ZONE: string | null = (() => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+  } catch {
+    return null;
+  }
+})();
+
 export async function call<T>(action: string, params: Record<string, unknown> = {}): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${SUPABASE_URL}/functions/v1/game`, {
       method: "POST",
       headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY },
-      body: JSON.stringify({ action, ...params }),
+      // tz : fuseau du joueur, pour le bonus quotidien à minuit heure locale.
+      body: JSON.stringify({ action, tz: TIME_ZONE, ...params }),
     });
   } catch {
     throw new ApiError(0, "Connexion interrompue, nouvelle tentative…");
@@ -176,6 +186,8 @@ export interface AdminTotals {
     played: number;
     expired: number;
     cancelled: number;
+    /** Bonus quotidiens de 1 % versés en argent réel. */
+    daily?: number;
   } | null;
 }
 
