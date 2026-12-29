@@ -3,7 +3,7 @@
 // et applique les mouvements de solde une seule fois par manche.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import * as E from "./engine/index.ts";
-import { cleanSubscription, notifyAdmins, pushPublicKey, transactionNotice } from "./notify.ts";
+import { cleanSubscription, connectionNotice, notifyAdmins, pushPublicKey, transactionNotice } from "./notify.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
@@ -39,6 +39,11 @@ const SEEN_EVERY_MS = 60_000;
 /** Une session sans aucune activité pendant 30 jours expire : il faut se reconnecter. */
 const SESSION_IDLE_MS = 30 * 24 * 3600_000;
 const ONLINE_MS = 3 * 60_000;
+/**
+ * Notification « joueur en ligne » pour l'admin principal (LeCerf 29/12/2026) : envoyée quand un joueur se connecte
+ * ou revient dans l'appli après au moins 30 minutes sans activité. Un rafraîchissement n'en renvoie pas.
+ */
+const RETURN_AFTER_MS = 30 * 60_000;
 /** Manches par page d'historique. */
 const HISTORY_PAGE = 30;
 // replay_v : version du déroulé enregistré (null pour les manches qu'on ne peut pas revoir).
@@ -193,11 +198,32 @@ async function pseudoTaken(pseudo: string, exceptId?: string): Promise<boolean> 
   return (data ?? []).length > 0;
 }
 
+/** Travail lancé après la réponse au joueur (notifications) : une panne ne bloque jamais l'action. */
+function background(work: Promise<unknown>) {
+  // deno-lint-ignore no-explicit-any
+  const runtime = (globalThis as any).EdgeRuntime;
+  const safe = work.catch((e) => console.error("tâche de fond", e));
+  if (runtime?.waitUntil) runtime.waitUntil(safe);
+}
+
+/** Prévient l'admin principal qu'un joueur arrive dans l'appli (jamais pour lui-même). */
+function announceArrival(p: Pick<Player, "id" | "pseudo" | "is_super_admin">, kind: "retour" | "inscription") {
+  if (p.is_super_admin) return;
+  background(notifyAdmins(db, connectionNotice(p, kind), { superAdmin: true }));
+}
+
+/** Absent depuis assez longtemps pour que son arrivée soit annoncée. */
+function returning(lastSeen: string | null | undefined): boolean {
+  return !lastSeen || Date.now() - Date.parse(lastSeen) >= RETURN_AFTER_MS;
+}
+
 /** Nouvelle session : un nouveau jeton remplace le précédent (une session à la fois par compte). */
 async function openSession(playerId: string): Promise<{ token: string; me: Player }> {
   const token = randomToken();
+  const { data: before } = await db.from("players").select("last_seen").eq("id", playerId).maybeSingle();
   const { data, error } = await db.from("players").update({ token_hash: await sha256(token), last_seen: new Date().toISOString() }).eq("id", playerId).select(PLAYER_COLS).single();
   if (error) throw error;
+  if (returning(before?.last_seen)) announceArrival(data as Player, "retour");
   return { token, me: data as Player };
 }
 
@@ -279,7 +305,10 @@ async function auth(token: unknown): Promise<Player> {
   }
   // Statut « en ligne » de la page admin.
   if (!last_seen || Date.now() - Date.parse(last_seen) > SEEN_EVERY_MS) {
-    await db.from("players").update({ last_seen: new Date().toISOString() }).eq("id", player.id);
+    // Mise à jour conditionnelle : si plusieurs appels arrivent ensemble, un seul « gagne » et annonce le retour.
+    const q = db.from("players").update({ last_seen: new Date().toISOString() }).eq("id", player.id);
+    const { data: won } = await (last_seen ? q.eq("last_seen", last_seen) : q.is("last_seen", null)).select("id");
+    if ((won ?? []).length > 0 && returning(last_seen)) announceArrival(player, "retour");
   }
   return player;
 }
@@ -643,6 +672,7 @@ async function handle(body: Record<string, unknown>, caller: string) {
         if (error.code === "23505") throw new HttpError(400, "Ce pseudo est déjà pris");
         throw error;
       }
+      announceArrival(data as Player, "inscription");
       return { token, me: data };
     }
     case "login": {
@@ -722,6 +752,7 @@ async function handle(body: Record<string, unknown>, caller: string) {
           .single();
         if (error?.code === "23505") continue;
         if (error) throw error;
+        announceArrival(data as Player, "inscription");
         return { token, me: data };
       }
       throw new HttpError(500, "Impossible de choisir un pseudo, réessaie");
@@ -888,10 +919,7 @@ async function handle(body: Record<string, unknown>, caller: string) {
         const { data: info } = await db.from("players").select("full_name, phone").eq("id", p.id).maybeSingle();
         await notifyAdmins(db, transactionNotice(data.transaction, { pseudo: p.pseudo, full_name: info?.full_name, phone: info?.phone }));
       })();
-      // deno-lint-ignore no-explicit-any
-      const runtime = (globalThis as any).EdgeRuntime;
-      if (runtime?.waitUntil) runtime.waitUntil(notice);
-      else await notice;
+      background(notice);
       return { me: { ...p, balance: data.balance, bonus_balance: bonusCancelled ? 0 : p.bonus_balance }, transaction: data.transaction };
     }
     case "cancel_transaction": {
@@ -983,7 +1011,7 @@ async function handle(body: Record<string, unknown>, caller: string) {
       );
       if (error) throw error;
       // Notification d'essai sur cet appareil seulement.
-      const sent = await notifyAdmins(db, { title: "Notifications activées", body: "Tu seras prévenu à chaque dépôt et retrait.", tag: "push-test", url: "/admin" }, admin.id);
+      const sent = await notifyAdmins(db, { title: "Notifications activées", body: admin.is_super_admin ? "Tu seras prévenu à chaque dépôt, retrait et connexion de joueur." : "Tu seras prévenu à chaque dépôt et retrait.", tag: "push-test", url: "/admin" }, { player: admin.id });
       return { ok: true, sent };
     }
     case "push_unsubscribe": {
