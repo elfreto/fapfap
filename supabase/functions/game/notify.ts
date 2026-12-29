@@ -82,12 +82,27 @@ export function transactionNotice(
   };
 }
 
-/** Envoie la notification à tous les appareils abonnés des admins. Ne lève jamais d'erreur. */
-export async function notifyAdmins(db: SupabaseClient, notice: AdminNotice, onlyPlayer?: string): Promise<number> {
+/** Arrivée d'un joueur dans l'appli (connexion ou retour après une absence), pour l'admin principal. */
+export function connectionNotice(player: { id: string; pseudo: string }, kind: "retour" | "inscription"): AdminNotice {
+  return kind === "inscription"
+    ? { title: `Nouveau joueur : ${player.pseudo}`, body: "Vient de créer son compte", tag: `online-${player.id}`, url: "/admin" }
+    : { title: `${player.pseudo} est en ligne`, body: "Vient de se connecter à FapFap", tag: `online-${player.id}`, url: "/admin" };
+}
+
+/**
+ * Envoie la notification aux appareils abonnés des admins (tous, ou seulement l'admin principal, ou un seul admin).
+ * Ne lève jamais d'erreur.
+ */
+export async function notifyAdmins(
+  db: SupabaseClient,
+  notice: AdminNotice,
+  to: { player?: string; superAdmin?: boolean } = {},
+): Promise<number> {
   if (!setup()) return 0;
   try {
-    let q = db.from("push_subscriptions").select("endpoint, p256dh, auth, player:players!inner(is_admin)").eq("player.is_admin", true);
-    if (onlyPlayer) q = q.eq("player_id", onlyPlayer);
+    let q = db.from("push_subscriptions").select("endpoint, p256dh, auth, player:players!inner(is_admin, is_super_admin)").eq("player.is_admin", true);
+    if (to.superAdmin) q = q.eq("player.is_super_admin", true);
+    if (to.player) q = q.eq("player_id", to.player);
     const { data, error } = await q;
     if (error) throw error;
     const payload = JSON.stringify(notice);
