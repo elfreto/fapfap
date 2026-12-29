@@ -4,6 +4,7 @@
 --   additionnés sur la journée puis arrondis au Ꞙ inférieur (rien en dessous de 1 Ꞙ) ;
 -- - c'est de l'argent réel, sans condition de déblocage : s'il l'accepte, il est crédité tout de suite sur son solde ;
 --   s'il le refuse, rien n'est versé ;
+-- - même durée de validité que les autres bonus (LeCerf, 29/12/2026) : 7 jours pour l'accepter, sinon l'offre expire ;
 -- - l'argent est pris sur les commissions : il entre dans le Rakeback du Bilan.
 --
 -- Fuseau du joueur : envoyé par son navigateur (players.timezone). Les journées comptées se suivent sans se chevaucher
@@ -21,6 +22,21 @@ alter table public.ledger add constraint ledger_reason_check check (reason = any
 -- Recherche des gains d'un joueur sur une période.
 create index if not exists ledger_player_created_idx on public.ledger (player_id, created_at) where reason = 'manche' and amount > 0;
 
+-- Offres de bonus quotidien non acceptées dans les 7 jours : expirées (rien n'est versé).
+create or replace function public.daily_bonus_expire() returns integer
+language sql
+security invoker
+set search_path = public
+as $$
+  with e as (
+    update bonuses set status = 'expire', closed_at = now()
+     where status = 'propose' and kind like 'quotidien\_%' and expires_at <= now()
+    returning 1
+  )
+  select count(*)::integer from e;
+$$;
+revoke all on function public.daily_bonus_expire() from public, anon, authenticated;
+
 -- Propose les bonus quotidiens des journées terminées depuis la dernière fois (une offre par journée avec des gains).
 -- p_tz : fuseau envoyé par le navigateur (ignoré s'il est inconnu). Renvoie le nombre d'offres créées.
 create or replace function public.daily_bonus_offer(p_player uuid, p_tz text default null) returns integer
@@ -37,6 +53,7 @@ declare
 begin
   select timezone, daily_bonus_until into v_tz, v_from from players where id = p_player for update;
   if not found then return 0; end if;
+  perform daily_bonus_expire();
   if p_tz is not null and p_tz <> v_tz and length(p_tz) <= 64 and exists (select 1 from pg_timezone_names where name = p_tz) then
     v_tz := p_tz;
     update players set timezone = v_tz where id = p_player;
@@ -52,8 +69,8 @@ begin
      group by 1 order by 1
   loop
     if d.gains / 100 >= 1 then
-      insert into bonuses (player_id, kind, initial, target)
-      values (p_player, 'quotidien_' || to_char(d.jour, 'YYYY-MM-DD'), (d.gains / 100)::integer, 0)
+      insert into bonuses (player_id, kind, initial, target, expires_at)
+      values (p_player, 'quotidien_' || to_char(d.jour, 'YYYY-MM-DD'), (d.gains / 100)::integer, 0, now() + interval '7 days')
       -- Même date déjà proposée (après un changement de fuseau) : les montants s'additionnent tant qu'elle n'est pas acceptée.
       on conflict (player_id, kind) do update set initial = bonuses.initial + excluded.initial where bonuses.status = 'propose';
       v_n := v_n + 1;
@@ -76,6 +93,7 @@ declare
   v_bonus integer;
 begin
   perform bonus_expire_due();
+  perform daily_bonus_expire();
   select * into b from bonuses where id = p_bonus and player_id = p_player for update;
   if b.id is null or b.status <> 'propose' then
     raise exception 'bonus_introuvable' using errcode = 'P0001';

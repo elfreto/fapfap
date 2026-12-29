@@ -118,6 +118,7 @@ export function bonusKindReason(kind: string): string {
  * lui est proposé en ARGENT RÉEL (pas bloqué) ; s'il l'accepte, il est versé tout de suite sur son solde.
  * Gains = ce que le joueur a reçu sur ses manches payantes gagnées, commission déduite (sans sa mise rendue),
  * additionnés sur la journée puis arrondis au Ꞙ inférieur. Pris sur les commissions (Rakeback du Bilan).
+ * Valable 7 jours comme les autres bonus (BONUS_DAYS) : une offre non acceptée dans ce délai expire.
  * La base applique la règle (fonction daily_bonus_offer).
  */
 export const DAILY_BONUS_PERCENT = 1;

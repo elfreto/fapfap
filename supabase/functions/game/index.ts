@@ -218,6 +218,9 @@ async function expireBonuses() {
   lastBonusExpiry = Date.now();
   const { error } = await db.rpc("bonus_expire_due");
   if (error) console.error("bonus_expire_due", error.message);
+  // Offres de bonus quotidien non acceptées dans les 7 jours.
+  const daily = await db.rpc("daily_bonus_expire");
+  if (daily.error) console.error("daily_bonus_expire", daily.error.message);
 }
 
 /**

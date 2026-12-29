@@ -108,6 +108,7 @@ export function BonusSection({
             <p className="tx-hint">
               {amt(b.initial)} en argent réel : {bonusKindReason(b.kind)}. Si tu l'acceptes, ils arrivent tout de suite sur ton solde : tu peux les
               miser ou les retirer, sans condition.
+              {b.expiresAt ? ` Offre valable encore ${timeLeftLabel(b.expiresAt)}.` : ""}
             </p>
           ) : (
           <p className="tx-hint">
