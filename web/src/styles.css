@@ -900,13 +900,13 @@ button.card { cursor: pointer; }
   /* Gravure : creux sombre en haut à gauche, reflet clair en bas à droite, halo noir pour ressortir sur les chevrons */
   filter: drop-shadow(-1px -1px 0 #000) drop-shadow(1px 1px 0 #ffe9a866) drop-shadow(0 0 calc(1.2 * var(--u)) #000) drop-shadow(0 0 calc(0.6 * var(--u)) #000);
   animation: ny-shine 5s ease-in-out infinite; }
-/* --dx / --dy : distance du centre du mot au coin. En portrait, les mots du bas remontent au-dessus de ma main. */
-.ny-corners { --dx: calc(11 * var(--u)); --dy: calc(11 * var(--u)); --dyb: calc(30 * var(--u)); }
+/* --dx / --dy : distance du centre du mot au coin, la même aux 4 coins (symétrie sur la table vide). */
+.ny-corners { --dx: calc(11 * var(--u)); --dy: calc(11 * var(--u)); }
 .ny-tl { left: var(--dx); top: var(--dy); rotate: -45deg; }
 .ny-tr { left: calc(100% - var(--dx)); top: var(--dy); rotate: 45deg; }
-.ny-br { left: calc(100% - var(--dx)); top: calc(100% - var(--dyb)); rotate: -45deg; }
-.ny-bl { left: var(--dx); top: calc(100% - var(--dyb)); rotate: 45deg; }
-@media (min-aspect-ratio: 5/4) { .ny-corners { --dx: calc(12.5 * var(--u)); --dy: calc(12.5 * var(--u)); --dyb: calc(12.5 * var(--u)); } }
+.ny-br { left: calc(100% - var(--dx)); top: calc(100% - var(--dy)); rotate: -45deg; }
+.ny-bl { left: var(--dx); top: calc(100% - var(--dy)); rotate: 45deg; }
+@media (min-aspect-ratio: 5/4) { .ny-corners { --dx: calc(12.5 * var(--u)); --dy: calc(12.5 * var(--u)); } }
 @keyframes ny-shine { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0 0; } }
 .ny-garland { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .ny-bulb { position: absolute; width: calc(1.5 * var(--u)); height: calc(1.5 * var(--u)); translate: -50% -50%; border-radius: 50%;
