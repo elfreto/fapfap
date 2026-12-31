@@ -382,18 +382,11 @@ export function Table({
             <span className="chevrons chevrons-near" />
             <span className="chevrons chevrons-far" />
           </div>
-          <div className={`felt-line${newYear ? " ny-on" : ""}`} aria-hidden="true">
+          <div className="felt-line" aria-hidden="true">
             {(["near", "far"] as const).map((end) => (
               <svg key={end} className={`felt-cap cap-${end}`} viewBox="0 0 100 100">
                 <path id={`cap-arc-${end}`} d="M 26 50 A 24 24 0 0 0 74 50" fill="none" />
-                <text className="cap-text"><textPath href={`#cap-arc-${end}`} startOffset="50%" textAnchor="middle">FAP FAP</textPath></text>
-                {/* Janvier 2027, table en largeur : « FAP FAP » plus près du bord pour laisser la place aux vœux autour du pot */}
-                {newYear && (
-                  <>
-                    <path id={`cap-arc-wide-${end}`} d="M 22 50 A 28 28 0 0 0 78 50" fill="none" />
-                    <text className="cap-text-wide"><textPath href={`#cap-arc-wide-${end}`} startOffset="50%" textAnchor="middle">FAP FAP</textPath></text>
-                  </>
-                )}
+                <text><textPath href={`#cap-arc-${end}`} startOffset="50%" textAnchor="middle">FAP FAP</textPath></text>
               </svg>
             ))}
           </div>

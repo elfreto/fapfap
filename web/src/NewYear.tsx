@@ -1,5 +1,5 @@
 /**
- * Décor du Nouvel An : « Bonne et Heureuse Année 2027 » imprimé en or sur le feutre et une guirlande
+ * Décor du Nouvel An : « Bonne et Heureuse Année 2027 » gravé dans les quatre coins du feutre et une guirlande
  * lumineuse sur le rebord en noyer. Visible tout le mois de janvier 2027 (heure locale du joueur),
  * puis disparaît d'elle-même.
  */
@@ -27,11 +27,20 @@ export function NewYearGarland() {
   );
 }
 
+/** Vœux gravés dans les quatre coins du feutre, chacun tourné vers son coin, à lire dans le sens des aiguilles d'une montre. */
+const CORNERS = [
+  ["tl", "Bonne et"],
+  ["tr", "Heureuse"],
+  ["br", "Année"],
+  ["bl", "2027"],
+] as const;
+
 export function NewYearGreeting() {
   return (
-    <>
-      <span className="ny-greeting ny-above" aria-hidden="true">Bonne et Heureuse</span>
-      <span className="ny-greeting ny-below" aria-label="Bonne et Heureuse Année 2027">Année 2027</span>
-    </>
+    <div className="ny-corners" aria-label="Bonne et Heureuse Année 2027">
+      {CORNERS.map(([corner, word]) => (
+        <span key={corner} className={`ny-engraved ny-${corner}`} aria-hidden="true">{word}</span>
+      ))}
+    </div>
   );
 }
