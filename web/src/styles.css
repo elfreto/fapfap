@@ -213,8 +213,8 @@ input, select { font: inherit; padding: 10px 12px; border-radius: 10px; border: 
 .seat-top .badge, .seat-bottom .badge { left: 50%; transform: translateX(-50%); }
 /* Badge : le cercle de l'avatar au-dessus du rectangle du nom */
 .badge .pill { margin-top: calc(-2.4 * var(--u)); padding: calc(2.6 * var(--u)) calc(2.6 * var(--u)) calc(0.9 * var(--u)); align-items: center; text-align: center; min-width: calc(14 * var(--u)); }
-/* Joueur d'en face : badge tourné vers lui comme ses cartes (nom vers le bord, cercle vers le centre) */
-.seat-top .badge { top: calc(-8 * var(--u)); transform: translateX(-50%) rotate(180deg); }
+/* Joueur d'en face : badge à l'endroit, comme ses cartes (demande LeCerf 2026-12-31) */
+.seat-top .badge { top: calc(-8 * var(--u)); transform: translateX(-50%); }
 .seat-bottom .badge { bottom: calc(-9 * var(--u)); z-index: 6; }
 /* Joueurs de gauche et de droite : badge tourné comme leurs cartes (cercle vers le centre, nom vers le bord) */
 .seat-left .badge, .seat-right .badge { top: 50%; }
