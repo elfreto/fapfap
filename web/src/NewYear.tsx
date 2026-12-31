@@ -29,11 +29,9 @@ export function NewYearGarland() {
 
 export function NewYearGreeting() {
   return (
-    <div className="ny-greeting" aria-label="Bonne et Heureuse Année 2027">
-      <span className="ny-line">
-        <span>Bonne et Heureuse</span> <span>Année</span>
-      </span>
-      <span className="ny-year">2027</span>
-    </div>
+    <>
+      <span className="ny-greeting ny-above" aria-hidden="true">Bonne et Heureuse</span>
+      <span className="ny-greeting ny-below" aria-label="Bonne et Heureuse Année 2027">Année 2027</span>
+    </>
   );
 }

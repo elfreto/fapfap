@@ -890,15 +890,23 @@ button.card { cursor: pointer; }
 /* Accueil : mention 18 ans et plus */
 .home-age { margin: 4px 0 8px; text-align: center; font-size: 13px; color: var(--muted); }
 
-/* Nouvel An 2027 (janvier 2027 uniquement) : vœux imprimés en or sur le feutre, guirlande lumineuse sur le rebord */
-.ny-greeting { position: absolute; left: 50%; top: calc(50% - 17 * var(--u)); translate: -50% -50%; z-index: 1; pointer-events: none;
-  display: grid; justify-items: center; gap: calc(0.2 * var(--u)); white-space: nowrap; text-align: center; font-family: Georgia, "Times New Roman", serif; }
-.ny-line { font-size: calc(3.3 * var(--u)); font-style: italic; font-weight: 700; letter-spacing: 0.04em; color: #e9c46a; text-shadow: 0 1px 2px #000; }
-.ny-year { font-size: calc(9 * var(--u)); font-weight: 900; line-height: 1; letter-spacing: 0.08em;
-  background: linear-gradient(100deg, #8a6420 0%, #f7dd8c 30%, #fff6d0 45%, #d4ab55 60%, #8a6420 100%); background-size: 250% 100%;
+/* Nouvel An 2027 (janvier 2027 uniquement) : « Bonne et Heureuse » au-dessus du pot, « Année 2027 » en dessous,
+   même taille, imprimés en or sur le feutre ; guirlande lumineuse sur le rebord */
+.ny-greeting { position: absolute; left: 50%; translate: -50% -50%; z-index: 1; pointer-events: none; white-space: nowrap;
+  font-family: Georgia, "Times New Roman", serif; font-size: calc(5 * var(--u)); font-weight: 800; letter-spacing: 0.04em; line-height: 1;
+  background: linear-gradient(100deg, #a8781f 0%, #f7dd8c 30%, #fff6d0 45%, #d4ab55 60%, #a8781f 100%); background-size: 250% 100%;
   -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 2px #000c);
   animation: ny-shine 5s ease-in-out infinite; }
-.ny-year::before, .ny-year::after { content: "✦"; font-size: 0.35em; vertical-align: 0.9em; margin: 0 0.35em; color: #e9c46a; -webkit-text-fill-color: #e9c46a; }
+.ny-above { top: calc(50% - 11 * var(--u)); }
+.ny-below { top: calc(50% + 11 * var(--u)); }
+.cap-text-wide { display: none; }
+@media (min-aspect-ratio: 5/4) {
+  .ny-on .cap-text { display: none; }
+  .ny-on .cap-text-wide { display: inline; }
+  .ny-greeting { font-size: calc(3.6 * var(--u)); }
+  .ny-above { top: calc(50% - 8.6 * var(--u)); }
+  .ny-below { top: calc(50% + 8.6 * var(--u)); }
+}
 @keyframes ny-shine { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0 0; } }
 .ny-garland { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .ny-bulb { position: absolute; width: calc(1.5 * var(--u)); height: calc(1.5 * var(--u)); translate: -50% -50%; border-radius: 50%;
@@ -912,11 +920,4 @@ button.card { cursor: pointer; }
 .ny-left { left: calc(var(--rail) / 2); top: var(--at); }
 .ny-right { left: calc(100% - var(--rail) / 2); top: var(--at); }
 @keyframes ny-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; box-shadow: none; } }
-/* Table plus large que haute : les vœux encadrent le pot (le haut du feutre porte « FAP FAP ») */
-@media (min-aspect-ratio: 5/4) {
-  .ny-greeting { top: 50%; width: calc(var(--W) - 76 * var(--u)); display: flex; justify-content: space-between; align-items: center; }
-  .ny-line { display: grid; justify-items: center; width: calc(50% - 12 * var(--u)); font-size: calc(3.4 * var(--u)); line-height: 1.25; }
-  .ny-year { width: calc(50% - 12 * var(--u)); text-align: center; font-size: calc(7 * var(--u)); }
-  .ny-year::before, .ny-year::after { content: none; }
-}
-@media (prefers-reduced-motion: reduce) { .ny-year, .ny-bulb { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ny-greeting, .ny-bulb { animation: none; } }
