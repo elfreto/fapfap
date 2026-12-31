@@ -1,10 +1,12 @@
 /**
  * Décor du Nouvel An : « Bonne et Heureuse Année 2027 » gravé dans les quatre coins du feutre et une guirlande
- * lumineuse sur le rebord en noyer. Visible tout le mois de janvier 2027 (heure locale du joueur),
+ * lumineuse sur le rebord en noyer. Visible du 31 décembre 2026 au 31 janvier 2027 (heure locale du joueur),
  * puis disparaît d'elle-même.
  */
 export function isNewYear2027(now: Date = new Date()): boolean {
-  return now.getFullYear() === 2027 && now.getMonth() === 0;
+  // Du 31 décembre 2026 (mise en ligne demandée tout de suite) au 31 janvier 2027 inclus.
+  const fromNewYearsEve = now.getFullYear() === 2026 && now.getMonth() === 11 && now.getDate() === 31;
+  return fromNewYearsEve || (now.getFullYear() === 2027 && now.getMonth() === 0);
 }
 
 /** Positions des ampoules le long du rebord (en %), en laissant libre le milieu de chaque côté (badges des joueurs). */
