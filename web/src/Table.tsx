@@ -7,6 +7,7 @@ import { Avatar, type AvatarChoice, AvatarPicker } from "./Avatar.tsx";
 import { CardFace, sortHand, cardLabel } from "./cards.tsx";
 import { Rules } from "./Rules.tsx";
 import { DepositModal } from "./Transactions.tsx";
+import { NewYearGarland, NewYearGreeting, isNewYear2027 } from "./NewYear.tsx";
 import { isMuted, playCard, playDeal, playKorat, playTimeWarning, playVictory, playDefeat, setMusic, setMuted } from "./sound.ts";
 
 const fmt = (n: number) => n.toLocaleString("fr-FR");
@@ -328,6 +329,8 @@ export function Table({
   const amounts = tableAmounts(table.stake, active ? round!.players.length : 0);
   // Partie gratuite : ni mise, ni caisse Korat, ni pot.
   const free = isFreeStake(table.stake);
+  // Décor du Nouvel An, tout le mois de janvier 2027 (relu à chaque rendu : disparaît seul le 1er février).
+  const newYear = isNewYear2027();
   const myBalance = table.balances[me.id] ?? me.balance;
   const available = active && inRound ? Math.max(0, myBalance - amounts.lockedPerPlayer) : myBalance;
 
@@ -387,6 +390,8 @@ export function Table({
               </svg>
             ))}
           </div>
+          {newYear && <NewYearGreeting />}
+          {newYear && <NewYearGarland />}
           {ended && !dealing && phase === "korat" && round?.result && (
             <KoratBoom />
           )}
